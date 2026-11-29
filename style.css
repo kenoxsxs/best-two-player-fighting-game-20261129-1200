@@ -1,0 +1,33 @@
+/* TINTA DUEL — page chrome. The game itself is canvas; this only centres
+   it on cream paper and keeps the hint line readable at any width. */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #e6dcc4; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #1c1a17;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#wrap { width: min(1280px, 100vw); padding: 12px; }
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #f0e7d3;
+  border: 3px solid #1c1a17;
+  border-radius: 6px;
+  box-shadow: 0 10px 30px rgba(28, 26, 23, 0.25);
+}
+#hint {
+  margin: 10px 2px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: rgba(28, 26, 23, 0.7);
+  text-align: center;
+}
+@media (max-width: 520px) {
+  #wrap { padding: 6px; }
+  #hint { font-size: 11px; }
+}
