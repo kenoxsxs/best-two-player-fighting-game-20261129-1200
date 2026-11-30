@@ -575,10 +575,15 @@ class Game {
         octx.translate(-zCX, -zCY);
       }
       drawStage(octx, W, H, 0, 0, camX, this.arena, this.frame);
+      // Partikel DULU, petarung SETELAHNYA: burst/splash/cincin duduk DI
+      // BELAKANG bilah — X bilah (parry/clash) dan pedang di tangan harus
+      // selalu terbaca di lapisan depan, tidak tertutup batang percikan.
+      // Flash juga di belakang: kilau mengelilingi titik kena, bukan
+      // mencuci petarung jadi buram.
+      this.particles.draw(octx);
       // Fighters (P1 first so P2 draws on top when overlapping).
       drawFighter(octx, this.p1, this.frame);
       drawFighter(octx, this.p2, this.frame);
-      this.particles.draw(octx);
       octx.restore();
       // HUD, banners and overlays: fixed, never zoomed or shaken.
       drawHUD(octx, this);
@@ -627,15 +632,17 @@ class Game {
       this.p2.health = 74;
       this.timer = 41;
       this.arena = 'senja';
-      // Lompat RENDAH (-70, bukan -120): kepala JAUH di bawah HUD
-      // (puncak ~175, HUD berakhir ~130), kaki dekat ke tanah (bagian
-      // bawah tidak kosong), titik silang bilah jatuh di bawah matahari
-      // (matahari tetap utuh). Pasangan digeser ke kiri (420/700,
-      // titik tengah 560) supaya burst tidak menutupi matahari di (640,185).
-      this.p1.x = 420; this.p1.facing = 1;
-      this.p2.x = 700; this.p2.facing = -1;
-      this.p1.y = FIGHT.groundY - 70;
-      this.p2.y = FIGHT.groundY - 70;
+      // Lompat RENDAH (-50): kepala JAUH di bawah HUD, kaki dekat ke
+      // tanah, titik silang bilah jatuh jauh di bawah matahari. Pasangan
+      // digeser ke kiri (360/640, titik tengah 500) supaya kepala AKA +
+      // maedate tidak menimpa matahari di (640,185) — maedate harus
+      // bersih dari halo matahari. Zoom 1.25 berpusat di titik tengah
+      // petarung (500,430): petarung mengisi bingkai, pita tanah bawah
+      // terpotong — tidak lagi ±25% kosong.
+      this.p1.x = 360; this.p1.facing = 1;
+      this.p2.x = 640; this.p2.facing = -1;
+      this.p1.y = FIGHT.groundY - 50;
+      this.p2.y = FIGHT.groundY - 50;
       this.p1.state = STATE.ATTACK;
       this.p1.move = 'air';
       this.p1.moveFrame = 6; // SUMI air: startup 5, aktif 5-8
@@ -650,9 +657,19 @@ class Game {
       const cp = bladeCrossPoint(this.p1, this.p2);
       const ix = cp ? cp.x : 640;
       const iy = cp ? cp.y : 200;
-      // Tanpa zoom: kepala sudah jauh dari HUD di lompatan -190.
-      this.zoom = 1.0;
-      this.zoomTarget = 1.0;
+      // Zoom 1.25 ke titik tengah petarung: bingkai terisi, tanah bawah
+      // terpotong, kepala AKA jauh dari matahari.
+      this.zoom = 1.25;
+      this.zoomTarget = 1.25;
+      this.zoomCX = 500;
+      this.zoomCY = 430;
+      // Matahari digeser ke kanan-bawah (dunia 780,310): setelah zoom 1.25
+      // berpusat (500,430), disk (r 55 layar) + halo (r 80) jatuh di
+      // x ~770..930 / y ~187..360 — bersih dari ring timer (610..670,
+      // 31..91), label RONDE 2 (~600..680, ~105..120), dan kepala AKA
+      // (maedate sampai x ~690). Posisi default (640,185) menimpa ketiganya
+      // setelah zoom (klaim "bersih" ronde 1 salah).
+      globalThis.__sunPos = { x: 780, y: 310 };
       // Burst KECIL (0.6) + garis tebas tinta di titik silang — duri
       // burst tidak lagi mencapai matahari.
       this.particles.burst(ix, iy, this.p1.ink, 0.6);
@@ -766,10 +783,16 @@ class Game {
       this.zoomTarget = 1.6;
       this.zoomCX = ix;
       this.zoomCY = (iy + FIGHT.groundY) / 2;
-      // Percikan 2.5x (120 garis, skala 2.5) + cincin 2.5x, flash putih
-      // besar, garis kecepatan + aksen tinta merah/hitam di titik silang.
-      this.particles.metalSparks(ix, iy, 120, 2.5);
-      this.particles.flash(ix, iy, 120);
+      // Vignette gelap DULU (menggelapkan latar krem di sekitar titik
+      // silang), lalu percikan TIPIS bertepi tinta + cincin TIPIS — burst
+      // menonjol, bukan tenggelam. 48 percikan skala 1.6 (bukan 120 skala
+      // 2.5): batang tebal menutupi X bilah dan terbaca seperti pukulan.
+      // Bilah kini digambar DI DEPAN burst (urutan render: partikel dulu,
+      // petarung setelahnya), jadi pedang SUMI di tangannya terbaca.
+      // Flash KECIL (60, bukan 120): flash besar mencuci petarung jadi buram/putih.
+      this.particles.vignette(ix, iy, 170);
+      this.particles.metalSparks(ix, iy, 48, 1.6);
+      this.particles.flash(ix, iy, 60);
       this.particles.speedLines(ix - 60, iy, 1, '#c8361b', 12);
       this.particles.speedLines(ix + 60, iy, -1, '#1c1a17', 10);
       this.particles.slashLine(ix, iy, 30, '#c8361b', 130);

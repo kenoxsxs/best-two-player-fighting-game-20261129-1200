@@ -106,12 +106,16 @@ export class Particles {
     });
   }
 
-  // Percikan logam tajam untuk parry/clash: garis-garis emas-putih yang
+  // Percikan logam tajam untuk parry/clash: garis-garis terang yang
   // menyembur dari titik adu pedang, plus cincin kejut yang mengembang.
-  // Garisnya TIPIS (1.5 px) dan PANJANG (5x r) supaya terbaca sebagai
-  // percikan logam, bukan bulatan emas. scale: pengali ukuran (parry
-  // staged memakai 2 — percikan + cincin >= 2x).
+  // Garisnya TIPIS dan TAJAM (tepi tinta 2.2 px + inti 1.3 px, panjang
+  // 4x r): batang tebal 4.5 px menutupi X bilah dan terbaca seperti
+  // pukulan — percikan harus jadi garis logam halus di belakang bilah,
+  // bukan balok. Warna campuran putih + emas + vermilion (bukan krem di
+  // atas kertas krem). scale: pengali ukuran (parry staged memakai 1.6 —
+  // 48 percikan, bukan 120 skala 2.5).
   metalSparks(x, y, count = 14, scale = 1) {
+    const colors = ['#ffffff', '#ffd76a', '#ffffff', '#c8361b', '#fff8e0'];
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
       const speed = (3 + Math.random() * 7) * scale;
@@ -121,15 +125,25 @@ export class Particles {
         vy: Math.sin(angle) * speed - 2,
         r: (2 + Math.random() * 3) * scale,
         life: 1, decay: 0.06 + Math.random() * 0.05,
-        color: Math.random() < 0.5 ? '#ffd76a' : '#fff8e0',
+        color: colors[i % colors.length],
         rot: angle, spin: 0,
       });
     }
     // Cincin kejut: lingkaran yang mengembang dan memudar.
     this.list.push({
       kind: 'ring', x, y, vx: 0, vy: 0,
-      r: 8 * scale, life: 1, decay: 0.09, color: '#ffd76a', rot: 0, spin: 0,
-      grow: 90 * scale,
+      r: 8 * scale, life: 1, decay: 0.09, color: '#c8361b', rot: 0, spin: 0,
+      grow: 50 * scale,
+    });
+  }
+
+  // Vignette gelap di sekitar titik silang: lingkaran radial yang
+  // menggelapkan latar krem di sekeliling burst (bukan di tengahnya),
+  // supaya burst putih/emas kontras — bukan tenggelam di kertas krem.
+  vignette(x, y, radius = 170) {
+    this.list.push({
+      kind: 'vignette', x, y, vx: 0, vy: 0,
+      r: radius, life: 1, decay: 0.015, color: '#1c1a17', rot: 0, spin: 0,
     });
   }
 
@@ -217,16 +231,39 @@ export class Particles {
         ctx.closePath();
         ctx.fill();
       } else if (p.kind === 'spark') {
-        // Percikan logam: garis pendek terang sepanjang arah gerak.
-        // Tipis (1.5 px) dan panjang (5x r) — tajam, bukan bulatan.
-        const len = Math.max(2, p.r * 5 * p.life);
-        ctx.strokeStyle = p.color;
-        ctx.lineWidth = 1.5;
+        // Percikan logam: garis TIPIS dan tajam — inti terang 1.3 px
+        // bertepi tinta gelap 2.2 px, panjang 4x r. Tepi gelap membuat
+        // percikan terbaca di atas kertas krem (inti putih saja tenggelam),
+        // tapi garisnya harus tetap halus: batang 4.5 px menutupi bilah.
+        const len = Math.max(2, p.r * 4 * p.life);
+        const dx = Math.cos(p.rot) * len, dy = Math.sin(p.rot) * len;
         ctx.lineCap = 'round';
+        ctx.strokeStyle = '#1c1a17';
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
-        ctx.lineTo(p.x - Math.cos(p.rot) * len, p.y - Math.sin(p.rot) * len);
+        ctx.lineTo(p.x - dx, p.y - dy);
         ctx.stroke();
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - dx, p.y - dy);
+        ctx.stroke();
+      } else if (p.kind === 'vignette') {
+        // Halo gelap di sekeliling titik silang: gelap di cincin tengah
+        // (r 0.45..0.75), transparan di tengah (burst tetap putih) dan di
+        // tepi — latar krem meredup, burst menonjol.
+        const a = Math.max(0, Math.min(1, p.life)) * 0.20;
+        const g = ctx.createRadialGradient(p.x, p.y, p.r * 0.2, p.x, p.y, p.r);
+        g.addColorStop(0, 'rgba(28,26,23,0)');
+        g.addColorStop(0.45, `rgba(28,26,23,${a * 0.5})`);
+        g.addColorStop(0.7, `rgba(28,26,23,${a})`);
+        g.addColorStop(1, 'rgba(28,26,23,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
       } else if (p.kind === 'slashline') {
         // Garis tebas: goresan kuas tipis melengkung (lens tipis) yang
         // meruncing di kedua ujung — tanda tebasan, bukan luka.
@@ -243,9 +280,17 @@ export class Particles {
         ctx.fill();
       } else if (p.kind === 'ring') {
         // Cincin kejut yang mengembang: radius tumbuh saat life turun.
+        // TIPIS dan kontras: garis vermilion 4 px + tepi tinta 2 px —
+        // cincin tebal 9 px menutupi petarung di sekitar titik silang.
         const rr = p.r + (1 - p.life) * (p.grow || 90);
+        const w = Math.max(1.5, 4 * p.life);
+        ctx.strokeStyle = '#1c1a17';
+        ctx.lineWidth = w + 2;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, rr, 0, Math.PI * 2);
+        ctx.stroke();
         ctx.strokeStyle = p.color;
-        ctx.lineWidth = Math.max(1, 5 * p.life);
+        ctx.lineWidth = w;
         ctx.beginPath();
         ctx.arc(p.x, p.y, rr, 0, Math.PI * 2);
         ctx.stroke();
