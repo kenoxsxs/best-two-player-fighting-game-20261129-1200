@@ -58,14 +58,19 @@ export function boxesOverlap(hb, hurt) {
 }
 
 // Resolve one attacker's active hitbox against the defender.
-// Returns: null (no hit), or { blocked, move }.
+// Returns: null (no hit), or { blocked, parried, move }.
 // Blocking rules: hold AWAY from the attacker. A low attack must be
-// blocked crouching; a mid attack is blocked standing or crouching.
+// blocked crouching; a high attack (overhead) must be blocked standing.
 // A fighter in hitstun, blockstun, down or KO cannot block.
+// Parry: a block that BEGAN within the parry window (<=6 frames before
+// the blade connects) is a perfect parry — the defender takes no chip,
+// the attacker's posture is drained and the attacker is pushed back.
+// A dashing fighter in i-frames cannot be hit at all.
 export function resolveHit(attacker, defender) {
   const hb = attacker.hitbox();
   if (!hb || attacker.hasHit) return null;
   if (defender.state === STATE.KO || defender.state === STATE.DOWN) return null;
+  if (defender.invulnFrames > 0) return null; // dash i-frames: bilah lewat
   const hurt = defender.hurtbox();
   if (!boxesOverlap(hb, hurt)) return null;
   attacker.hasHit = true;
@@ -73,15 +78,30 @@ export function resolveHit(attacker, defender) {
   const canBlock = defender.state === STATE.BLOCK || defender.state === STATE.BLOCKSTUN ||
     defender.state === STATE.IDLE || defender.state === STATE.WALK || defender.state === STATE.CROUCH;
   let blocked = false;
+  let parried = false;
   if (canBlock && defender.blocking) {
     // Low attacks slip past a standing block.
     const lowVsStanding = data.height === 'low' && !defender.crouching;
-    blocked = !lowVsStanding;
+    // High attacks (overhead) slip past a crouching block.
+    const highVsCrouching = data.height === 'high' && defender.crouching;
+    blocked = !lowVsStanding && !highVsCrouching;
+    // Parry: blok yang baru dimulai (<=6 frame) tepat saat bilah kena,
+    // DAN blok itu dimulai setelah serangan dimulai (reaksi terhadap
+    // serangan, bukan blok yang sudah ditahan lama). stateFrames =
+    // frame sejak masuk BLOCK; moveFrame = frame sejak serangan mulai.
+    // Blok dimulai setelah serangan ⟺ stateFrames < moveFrame.
+    if (blocked && defender.state === STATE.BLOCK && defender.stateFrames <= 6 &&
+      defender.stateFrames < attacker.moveFrame) {
+      parried = true;
+    }
+  }
+  if (parried) {
+    return { blocked: true, parried: true, move: data };
   }
   if (blocked) {
     defender.takeBlock(data, attacker.facing);
-    return { blocked: true, move: data };
+    return { blocked: true, parried: false, move: data };
   }
   defender.takeHit(data, attacker.facing);
-  return { blocked: false, move: data };
+  return { blocked: false, parried: false, move: data };
 }

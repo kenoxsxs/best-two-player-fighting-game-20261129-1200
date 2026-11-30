@@ -47,6 +47,8 @@ export class Input {
   // Read the held state for one player and queue attack presses.
   // Returns { left, right, jump, crouch, light, strong, special } where the
   // attack fields are true only on the frame the key was pressed (buffered).
+  // tapLeft/tapRight are true on the frame a direction key was PRESSED
+  // (edge) — the fighter uses them for double-tap dash detection.
   poll(player) {
     const keys = player === 1 ? P1_KEYS : P2_KEYS;
     const buf = player === 1 ? this.buf1 : this.buf2;
@@ -66,6 +68,8 @@ export class Input {
       light: attack === 'light',
       strong: attack === 'strong',
       special: attack === 'special',
+      tapLeft: this.pressed.has(keys.left),
+      tapRight: this.pressed.has(keys.right),
       // The buffered press is consumed by the caller after use.
       consume() {
         if (buf.length) buf.shift();
@@ -85,10 +89,10 @@ export class Input {
   }
 }
 
-// Human-readable key map, drawn on the title screen and the HUD.
+// Human-readable key map, shown on the title screen and the HTML hint.
+// Two rows only: P1 and P2 zones are fully separate (ghosting-safe), and
+// dash is a double-tap of a direction key (no extra key to remember).
 export const KEYMAP = [
-  { label: 'P1 — SUMI', keys: 'A/D gerak · W lompat · S jongkok · F ringan · G kuat · H jurus' },
-  { label: 'P2 — AKA', keys: '←/→ gerak · ↑ lompat · ↓ jongkok · K ringan · L kuat · ; jurus' },
-  { label: 'Blok', keys: 'tahan ke arah menjauhi lawan (A atau ← saat menghadap kanan)' },
-  { label: 'Jeda', keys: 'P jeda · R rematch · T kembali ke judul' },
+  { label: 'P1 — SUMI', keys: 'A/D gerak · W lompat · S jongkok · F/G/H jurus · ketuk 2× arah = dash · tahan menjauhi = blok' },
+  { label: 'P2 — AKA', keys: '←/→ gerak · ↑ lompat · ↓ jongkok · K/L/; jurus · ketuk 2× arah = dash · tahan menjauhi = blok' },
 ];

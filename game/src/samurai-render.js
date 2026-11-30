@@ -44,19 +44,33 @@ export function poseForFighter(f, frame) {
     let pose;
     let poseName;
     if (t < activeStart) {
-      // Windup: ancang-ancang dari windup ke strike (ease-out, cepat).
-      const wt = activeStart > 0 ? t / activeStart : 1;
-      pose = R.lerpPose(windPose, strikePose, R.easeOut(wt));
-      poseName = keys.strike;
+      // Windup: TAHAN ancang-ancang (antisipasi) — pedang ditarik ke
+      // belakang, belum menebas. Sapuan terjadi SELAMA frame aktif, jadi
+      // hitbox mengikuti lintasan bilah yang nyata (swept arc), bukan
+      // kotak statis di ujung sapuan.
+      pose = windPose;
+      poseName = keys.wind;
     } else if (t <= activeEnd) {
-      // Active: pose strike penuh, slash terlihat.
-      pose = strikePose;
+      // Active: sapuan windup -> strike. 'at' dihitung dari INDEKS frame
+      // aktif (bukan dari t/total), supaya sapuan SELESAI tepat di frame
+      // aktif terakhir — di frame itu bilah mencapai jangkauan penuhnya,
+      // jadi jangkauan jurus selama frame aktif sama dengan jangkauan
+      // desainnya (bukan 75-88% seperti bila dihitung dari t).
+      const at = data.active > 0 ? (f.moveFrame - data.startup + 1) / data.active : 1;
+      pose = R.lerpPose(windPose, strikePose, R.easeInOut(at));
       poseName = keys.strike;
     } else {
-      // Recovery: kembali ke idle.
+      // Recovery: kembali lewat pose 'pulih' yang jelas berbeda dari idle
+      // (pedang diturunkan menyilang badan, satu kaki melangkah) — bukan
+      // langsung lerp ke idle yang membuatnya tak terbaca di strip.
       const rt = (t - activeEnd) / (1 - activeEnd);
-      pose = R.lerpPose(strikePose, P.idle, R.easeInOut(rt));
-      poseName = 'idle';
+      if (rt < 0.55) {
+        pose = R.lerpPose(strikePose, P.recover, R.easeInOut(rt / 0.55));
+        poseName = 'recover';
+      } else {
+        pose = R.lerpPose(P.recover, P.idle, R.easeInOut((rt - 0.55) / 0.45));
+        poseName = 'recover';
+      }
     }
     // Slash hanya selama frame aktif — di luar itu jejak disembunyikan.
     const inActive = f.moveFrame >= data.startup && f.moveFrame < data.startup + data.active;
@@ -99,6 +113,19 @@ export function poseForFighter(f, frame) {
   // IDLE: napas — torso naik-turun halus dari frame counter.
   const breathe = Math.sin(frame * 0.05 + (charId === 'sumi' ? 0 : 2)) * 1.5;
   const idle = P.idle;
+  // Baru mendarat (squash < 0.97): jongkok mendarat yang jelas berbeda
+  // dari idle — lutut menekuk, lengan terbuka menjaga keseimbangan.
+  // Squash pulih ~0.2/frame, jadi pose ini terlihat ~7 frame setelah
+  // mendarat, lalu mengalir kembali ke idle.
+  if (f.squash != null && f.squash < 0.97) {
+    const lt = Math.min(1, (0.97 - f.squash) / 0.11);
+    const landPose = R.lerpPose(idle, P.land, R.easeOut(lt));
+    return {
+      pose: Object.assign({}, landPose, { torso: landPose.torso + breathe * 0.05, rootY: landPose.rootY - breathe * 0.2 }),
+      charId,
+      poseName: 'land',
+    };
+  }
   return {
     pose: Object.assign({}, idle, { torso: idle.torso + breathe * 0.1, rootY: idle.rootY - breathe * 0.4 }),
     charId,

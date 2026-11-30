@@ -11,6 +11,7 @@ export const STATE = {
   IDLE: 'idle', WALK: 'walk', JUMP: 'jump', CROUCH: 'crouch',
   BLOCK: 'block', ATTACK: 'attack', HIT: 'hit', BLOCKSTUN: 'blockstun',
   DOWN: 'down', KO: 'ko', WIN: 'win',
+  DASH: 'dash', GUARDBREAK: 'guardbreak',
 };
 
 export class Fighter {
@@ -48,6 +49,15 @@ export class Fighter {
     this.wasHitLow = false;
     this.justLanded = false; // set on the frame the fighter lands (squash)
     this.squash = 1; // vertical squash/stretch (1 = normal)
+    // ---- Tier A: posture, ki, dash, bobot ----
+    this.posture = FIGHT.maxPosture; // kuda-kuda; habis = guard break
+    this.ki = 0; // meter tinta; jurus spesial butuh 50
+    this.weightFactor = def.weightFactor ?? 1; // AKA berat: knockback lebih kecil
+    this.invulnFrames = 0; // frame kebal (dash)
+    this.dashDir = 0;
+    this.tapDir = 0; // arah ketukan terakhir (untuk deteksi double-tap)
+    this.tapAge = 999; // frame sejak ketukan terakhir
+    this._prevTip = null; // ujung pedang frame sebelumnya (swept arc)
   }
 
   get front() {
@@ -62,6 +72,8 @@ export class Fighter {
   }
 
   // The hitbox: only exists while a move is in its active frames.
+  // Swept arc: gabungan AABB segmen bilah frame ini + frame sebelumnya,
+  // jadi tebasan yang menyapu tidak "melompati" lawan di antara dua frame.
   // Jujur dari rig: kotak pembatas (AABB) segmen bilah tangan->ujung
   // pedang selama frame aktif (diisi game loop di f._tip). Tanpa _tip,
   // fallback ke jarak dari moves.js.
@@ -73,11 +85,24 @@ export class Fighter {
     if (this.moveFrame < activeStart || this.moveFrame >= activeEnd) return null;
     if (this._tip) {
       const m = 26; // margin di sekitar bilah
-      const x = Math.min(this._tip.handX, this._tip.x) - m;
-      const y = Math.min(this._tip.handY, this._tip.y) - m;
-      const w = Math.abs(this._tip.x - this._tip.handX) + m * 2;
-      const h = Math.abs(this._tip.y - this._tip.handY) + m * 2;
-      return { x, y, w, h, move: this.move, data };
+      let x1 = Math.min(this._tip.handX, this._tip.x);
+      let y1 = Math.min(this._tip.handY, this._tip.y);
+      let x2 = Math.max(this._tip.handX, this._tip.x);
+      let y2 = Math.max(this._tip.handY, this._tip.y);
+      // Swept arc: gabung dengan segmen bilah frame sebelumnya — TAPI
+      // hanya bila frame sebelumnya JUGA aktif. Ujung dari frame windup
+      // (pedang masih ditarik ke belakang) tidak boleh memperlebar
+      // hitbox ke belakang petarung: sapuan hanya mencakup ruang yang
+      // dilalui bilah SELAMA frame aktif.
+      const p = this._prevTip;
+      const prevActive = this.moveFrame - 1 >= activeStart && this.moveFrame - 1 < activeEnd;
+      if (p && prevActive) {
+        x1 = Math.min(x1, p.handX, p.x);
+        y1 = Math.min(y1, p.handY, p.y);
+        x2 = Math.max(x2, p.handX, p.x);
+        y2 = Math.max(y2, p.handY, p.y);
+      }
+      return { x: x1 - m, y: y1 - m, w: x2 - x1 + m * 2, h: y2 - y1 + m * 2, move: this.move, data };
     }
     const reach = data.range;
     const front = this.front;
@@ -106,6 +131,10 @@ export class Fighter {
     if (this.state === STATE.JUMP) {
       if (key !== 'air') return false;
     } else if (!this.canAct()) return false;
+    // Jurus spesial butuh ki 50; kalau kurang, tidak keluar (dan tidak
+    // menghabiskan buffer input — pemanggil yang memutuskan).
+    if (key === 'special' && this.ki < FIGHT.specialKiCost) return false;
+    if (key === 'special') this.ki -= FIGHT.specialKiCost;
     this.move = key;
     this.moveFrame = 0;
     this.hasHit = false;
@@ -120,9 +149,16 @@ export class Fighter {
   // Returns an event string for the game loop ('hit' is handled by the loop).
   update(input, opponent) {
     this.stateFrames++;
+    this.tapAge++;
+    if (this.invulnFrames > 0) this.invulnFrames--;
+    // Posture pulih pelan saat tidak sedang menahan serangan.
+    if (!this.blocking && (this.state === STATE.IDLE || this.state === STATE.WALK)) {
+      this.posture = Math.min(FIGHT.maxPosture, this.posture + 0.35);
+    }
     // Face the opponent when grounded and not locked in an attack.
     if (this.onGround && this.state !== STATE.ATTACK && this.state !== STATE.HIT &&
-      this.state !== STATE.BLOCKSTUN && this.state !== STATE.DOWN) {
+      this.state !== STATE.BLOCKSTUN && this.state !== STATE.DOWN &&
+      this.state !== STATE.DASH && this.state !== STATE.GUARDBREAK) {
       this.facing = opponent.x >= this.x ? 1 : -1;
     }
     const toward = this.facing; // +1 = toward opponent when facing them
@@ -132,6 +168,22 @@ export class Fighter {
       case STATE.IDLE:
       case STATE.WALK: {
         this.crouching = false;
+        // Dash: ketuk dua kali arah yang sama dalam jendela tap.
+        const tapDir = input.tapLeft ? -1 : (input.tapRight ? 1 : 0);
+        if (tapDir !== 0) {
+          if (this.tapDir === tapDir && this.tapAge <= FIGHT.dashTapWindow) {
+            this.state = STATE.DASH;
+            this.stateFrames = 0;
+            this.dashDir = tapDir;
+            this.vx = tapDir * FIGHT.dashSpeed;
+            this.invulnFrames = FIGHT.dashIframes;
+            this.tapDir = 0;
+            this.tapAge = 999;
+            break;
+          }
+          this.tapDir = tapDir;
+          this.tapAge = 0;
+        }
         // Block: hold AWAY from the opponent.
         const holdingAway = (away === 1 && input.right) || (away === -1 && input.left);
         if (holdingAway) {
@@ -209,10 +261,33 @@ export class Fighter {
         this.attackAnim = Math.min(1, this.moveFrame / total);
         if (this.moveFrame >= total) {
           const wasAir = this.move === 'air';
+          // Serangan meleset tetap memberi sedikit ki (usaha dihargai).
+          if (!this.hasHit) this.ki = Math.min(FIGHT.maxKi, this.ki + FIGHT.kiOnWhiff);
           this.move = null;
           this.moveFrame = 0;
           this.state = wasAir && !this.onGround ? STATE.JUMP : STATE.IDLE;
           this.stateFrames = 0;
+        }
+        break;
+      }
+      case STATE.DASH: {
+        // Momentum + gesekan lantai; kebal hanya di awal dash.
+        this.x += this.vx;
+        this.vx *= 0.88;
+        if (this.stateFrames >= FIGHT.dashFrames) {
+          this.state = STATE.IDLE;
+          this.stateFrames = 0;
+          this.vx = 0;
+        }
+        break;
+      }
+      case STATE.GUARDBREAK: {
+        // Terbuka: tidak bisa blok, tidak bisa bergerak, lalu bangkit
+        // dengan posture sebagian.
+        if (this.stateFrames >= FIGHT.guardbreakFrames) {
+          this.state = STATE.IDLE;
+          this.stateFrames = 0;
+          this.posture = FIGHT.guardbreakPosture;
         }
         break;
       }
@@ -273,8 +348,8 @@ export class Fighter {
     this.health = Math.max(0, this.health - moveData.damage);
     this.hitFlash = 5;
     this.wasHitLow = moveData.height === 'low';
-    // Knockback pushes the victim away from the attacker.
-    this.x += attackerFacing * moveData.knockback * 0.28;
+    // Knockback sesuai bobot: AKA yang berat terdorong lebih sedikit.
+    this.x += attackerFacing * moveData.knockback * 0.28 * this.weightFactor;
     if (moveData.launch) {
       this.vy = moveData.launch;
       this.onGround = false;
@@ -298,15 +373,25 @@ export class Fighter {
     return moveData;
   }
 
-  // Apply a blocked hit (chip damage + blockstun, no knockdown).
+  // Apply a blocked hit (chip damage + blockstun + posture drain, no knockdown).
+  // Posture habis = guard break: karakter terbuka dan tidak bisa blok.
   takeBlock(moveData, attackerFacing) {
     this.health = Math.max(0, this.health - moveData.chip);
-    this.x += attackerFacing * moveData.knockback * 0.12;
+    this.x += attackerFacing * moveData.knockback * 0.12 * this.weightFactor;
+    this.posture -= moveData.postureDmg || 10;
     if (this.health <= 0) {
       // Chip damage can finish a round.
       this.state = STATE.KO;
       this.stateFrames = 0;
       this.move = null;
+      return moveData;
+    }
+    if (this.posture <= 0) {
+      this.posture = 0;
+      this.state = STATE.GUARDBREAK;
+      this.stateFrames = 0;
+      this.move = null;
+      this.blocking = false;
       return moveData;
     }
     this.state = STATE.BLOCKSTUN;
@@ -335,6 +420,13 @@ export class Fighter {
     this.attackAnim = 0;
     this._rig = null;
     this._tip = null;
+    this._prevTip = null;
+    this.posture = FIGHT.maxPosture;
+    this.ki = 0;
+    this.invulnFrames = 0;
+    this.dashDir = 0;
+    this.tapDir = 0;
+    this.tapAge = 999;
   }
 }
 
@@ -346,6 +438,7 @@ export function makeSumi(x, facing) {
   return new Fighter({
     name: 'SUMI', color: '#1c1a17', ink: '#1c1a17',
     moves: SUMI_MOVES, walkSpeed: 7.4, width: 109, height: 317, crouchHeight: 202,
+    weightFactor: 1.0, // ramping: terdorong penuh
     x, facing,
   });
 }
@@ -354,6 +447,7 @@ export function makeAka(x, facing) {
   return new Fighter({
     name: 'AKA', color: '#c8361b', ink: '#c8361b',
     moves: AKA_MOVES, walkSpeed: 5.8, width: 141, height: 269, crouchHeight: 179,
+    weightFactor: 0.7, // berzirah berat: knockback 30% lebih kecil
     x, facing,
   });
 }

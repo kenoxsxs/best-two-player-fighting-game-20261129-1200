@@ -96,11 +96,68 @@ export class Particles {
     this.flashes.push({ x, y, radius, life: 1, decay: 0.34 });
   }
 
+  // Garis tebas tinta tipis melintang di titik kena — tanpa gore: sebuah
+  // goresan kuas diagonal yang menandai tebasan di badan lawan, bukan luka.
+  slashLine(x, y, angleDeg, color, len = 130) {
+    this.list.push({
+      kind: 'slashline', x, y, vx: 0, vy: 0,
+      r: len, life: 1, decay: 0.018, color,
+      rot: (angleDeg * Math.PI) / 180, spin: 0, w: 5,
+    });
+  }
+
+  // Percikan logam tajam untuk parry/clash: garis-garis emas-putih yang
+  // menyembur dari titik adu pedang, plus cincin kejut yang mengembang.
+  // Garisnya TIPIS (1.5 px) dan PANJANG (5x r) supaya terbaca sebagai
+  // percikan logam, bukan bulatan emas. scale: pengali ukuran (parry
+  // staged memakai 2 — percikan + cincin >= 2x).
+  metalSparks(x, y, count = 14, scale = 1) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = (3 + Math.random() * 7) * scale;
+      this.list.push({
+        kind: 'spark', x, y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 2,
+        r: (2 + Math.random() * 3) * scale,
+        life: 1, decay: 0.06 + Math.random() * 0.05,
+        color: Math.random() < 0.5 ? '#ffd76a' : '#fff8e0',
+        rot: angle, spin: 0,
+      });
+    }
+    // Cincin kejut: lingkaran yang mengembang dan memudar.
+    this.list.push({
+      kind: 'ring', x, y, vx: 0, vy: 0,
+      r: 8 * scale, life: 1, decay: 0.09, color: '#ffd76a', rot: 0, spin: 0,
+      grow: 90 * scale,
+    });
+  }
+
+  // Debu lantai saat melangkah/mendarat: kepulan coklat-abu lembut yang
+  // membesar lalu hilang — jejak tapak sesaat, bukan noda permanen.
+  dust(x, y, count = 3) {
+    for (let i = 0; i < count; i++) {
+      this.list.push({
+        kind: 'dust',
+        x: x + (Math.random() - 0.5) * 26, y: y - 3,
+        vx: (Math.random() - 0.5) * 0.7,
+        vy: -0.4 - Math.random() * 0.5,
+        r: 5 + Math.random() * 5,
+        life: 1, decay: 0.03 + Math.random() * 0.02,
+        color: 'rgba(90, 80, 66, 0.4)',
+        rot: 0, spin: 0,
+      });
+    }
+  }
+
   update() {
     for (const p of this.list) {
       p.x += p.vx;
       p.y += p.vy;
-      p.vy += 0.22;
+      // Garis tebas dan cincin kejut statis di titiknya — gravitasi tidak
+      // boleh menyeret mereka turun (burst/blot boleh merembes ke bawah
+      // seperti tinta).
+      if (p.kind !== 'slashline' && p.kind !== 'ring') p.vy += 0.22;
       p.vx *= 0.985;
       p.rot += p.spin;
       p.life -= p.decay;
@@ -159,6 +216,47 @@ export class Particles {
         ctx.lineTo(0, w / 2);
         ctx.closePath();
         ctx.fill();
+      } else if (p.kind === 'spark') {
+        // Percikan logam: garis pendek terang sepanjang arah gerak.
+        // Tipis (1.5 px) dan panjang (5x r) — tajam, bukan bulatan.
+        const len = Math.max(2, p.r * 5 * p.life);
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 1.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - Math.cos(p.rot) * len, p.y - Math.sin(p.rot) * len);
+        ctx.stroke();
+      } else if (p.kind === 'slashline') {
+        // Garis tebas: goresan kuas tipis melengkung (lens tipis) yang
+        // meruncing di kedua ujung — tanda tebasan, bukan luka.
+        const len = Math.max(2, p.r * p.life);
+        const w = Math.max(0.8, (p.w || 5) * p.life);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.moveTo(-len / 2, 0);
+        ctx.quadraticCurveTo(0, -w * 1.4, len / 2, 0);
+        ctx.quadraticCurveTo(0, w * 0.5, -len / 2, 0);
+        ctx.closePath();
+        ctx.fill();
+      } else if (p.kind === 'ring') {
+        // Cincin kejut yang mengembang: radius tumbuh saat life turun.
+        const rr = p.r + (1 - p.life) * (p.grow || 90);
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = Math.max(1, 5 * p.life);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, rr, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (p.kind === 'dust') {
+        // Debu lantai: kepulan lembut yang membesar dan memudar.
+        const rr = p.r * (1 + (1 - p.life) * 1.6);
+        ctx.globalAlpha = Math.max(0, Math.min(1, p.life)) * 0.5;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, rr, 0, Math.PI * 2);
+        ctx.fill();
       } else {
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
@@ -166,11 +264,14 @@ export class Particles {
       }
       ctx.restore();
     }
-    // Flashes last (on top, additive-ish).
+    // Flashes last (on top, additive-ish). The gradient falls off steeply
+    // so the flash stays a tight bloom at the impact point and never
+    // washes out the fighter who was hit.
     for (const f of this.flashes) {
       const a = Math.max(0, f.life);
       const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.radius);
       grad.addColorStop(0, `rgba(255,255,246,${0.85 * a})`);
+      grad.addColorStop(0.5, `rgba(255,255,246,${0.3 * a})`);
       grad.addColorStop(1, 'rgba(255,255,246,0)');
       ctx.save();
       ctx.fillStyle = grad;

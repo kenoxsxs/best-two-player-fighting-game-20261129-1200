@@ -8,10 +8,10 @@
 
 import { FIGHT } from './moves.js';
 import { Fighter, makeSumi, makeAka, STATE } from './fighter.js';
-import { resolveBodies, resolveHit } from './physics.js';
+import { resolveBodies, resolveHit, boxesOverlap } from './physics.js';
 import { Particles } from './particles.js';
 import { drawStage } from './stage.js';
-import { drawFighter, drawHUD, drawBanner } from './render.js';
+import { drawFighter, drawHUD, drawBanner, drawKOStamp } from './render.js';
 import { poseForFighter, swordTipWorld } from './samurai-render.js';
 import { Input } from './input.js';
 import { CPU } from './cpu.js';
@@ -31,6 +31,32 @@ function mulberry32(seed) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+// Titik terdekat antara dua segmen bilah (tangan->ujung) — titik adu
+// pedang yang jujur. Dipakai parry/clash supaya percikan duduk tepat di
+// tempat dua bilah bersilang membentuk X, bukan di dada atau di tebakan.
+function bladeCrossPoint(f1, f2) {
+  const t1 = f1._tip, t2 = f2._tip;
+  if (!t1 || !t2) return null;
+  const p1 = { x: t1.handX, y: t1.handY }, q1 = { x: t1.x, y: t1.y };
+  const p2 = { x: t2.handX, y: t2.handY }, q2 = { x: t2.x, y: t2.y };
+  const d1 = { x: q1.x - p1.x, y: q1.y - p1.y };
+  const d2 = { x: q2.x - p2.x, y: q2.y - p2.y };
+  const r = { x: p1.x - p2.x, y: p1.y - p2.y };
+  const a = d1.x * d1.x + d1.y * d1.y;
+  const e = d2.x * d2.x + d2.y * d2.y;
+  const f = d2.x * r.x + d2.y * r.y;
+  const c = d1.x * r.x + d1.y * r.y;
+  const b = d1.x * d2.x + d1.y * d2.y;
+  const den = a * e - b * b;
+  let s = den > 1e-9 ? (b * f - c * e) / den : 0;
+  s = Math.max(0, Math.min(1, s));
+  let t = e > 1e-9 ? (b * s + f) / e : 0;
+  t = Math.max(0, Math.min(1, t));
+  const c1 = { x: p1.x + d1.x * s, y: p1.y + d1.y * s };
+  const c2 = { x: p2.x + d2.x * t, y: p2.y + d2.y * t };
+  return { x: (c1.x + c2.x) / 2, y: (c1.y + c2.y) / 2 };
 }
 
 const params = new URLSearchParams(location.search);
@@ -65,15 +91,26 @@ class Game {
     this.shake = 0; // shake magnitude
     this.zoom = 1; // camera zoom (punch-zoom)
     this.zoomTarget = 1;
+    this.zoomCX = null; // pusat zoom (null = tengah petarung, y=400)
+    this.zoomCY = null;
     this.banner = null; // { text, sub, color, big, until }
     this.vsT = 0;
     this.roundEndT = 0;
     this.roundWinner = null;
     this.matchWinner = null;
+    this.lastRoundEnd = 'ko'; // 'ko' | 'timeout' — kanji stempel layar hasil
     this.paused = false;
     this.frozen = false; // test hook: when true the rAF loop stops stepping
     this.shotReady = false;
     this.rng = mulberry32(SEED);
+    this.arena = 'senja'; // senja | bambu | salju — acak per ronde
+    // Statistik pertandingan (untuk layar hasil): damage, parry, kombo.
+    this.matchStats = {
+      p1: { damage: 0, parries: 0, longestCombo: 0, clashes: 0 },
+      p2: { damage: 0, parries: 0, longestCombo: 0, clashes: 0 },
+    };
+    this.combo = { p1: 0, p2: 0 }; // kombo berjalan per petarung
+    this.comboTimer = { p1: 0, p2: 0 }; // frame tersisa sebelum kombo putus
     this.testHooks = {
       // Exposed for Playwright fuzz / determinism tests.
       state: () => this.screen,
@@ -83,6 +120,11 @@ class Game {
       frame: () => this.frame,
       p1state: () => this.p1.state,
       p2state: () => this.p2.state,
+      posture: () => [this.p1.posture, this.p2.posture],
+      ki: () => [this.p1.ki, this.p2.ki],
+      arena: () => this.arena,
+      combo: () => [this.combo.p1, this.combo.p2],
+      stats: () => JSON.parse(JSON.stringify(this.matchStats)),
     };
     window.__game = this;
     window.__shotReady = false;
@@ -103,6 +145,13 @@ class Game {
     this.roundWinner = null;
     this.matchWinner = null;
     this.particles.clear();
+    this.arena = 'senja';
+    this.matchStats = {
+      p1: { damage: 0, parries: 0, longestCombo: 0, clashes: 0 },
+      p2: { damage: 0, parries: 0, longestCombo: 0, clashes: 0 },
+    };
+    this.combo = { p1: 0, p2: 0 };
+    this.comboTimer = { p1: 0, p2: 0 };
   }
 
   startRound() {
@@ -116,6 +165,11 @@ class Game {
     this.zoom = 1;
     this.zoomTarget = 1;
     this.particles.clear();
+    // Arena acak per ronde (seeded RNG — deterministik antar run).
+    const arenas = ['senja', 'bambu', 'salju'];
+    this.arena = arenas[Math.floor(this.rng() * arenas.length)];
+    this.combo = { p1: 0, p2: 0 };
+    this.comboTimer = { p1: 0, p2: 0 };
     this.banner = { text: `RONDE ${this.round}`, sub: '', color: '#1c1a17', big: 84, until: this.frame + 50 };
     this.screen = 'fight';
     this.audio.roundStart();
@@ -123,6 +177,8 @@ class Game {
 
   startMatch() {
     this.resetMatch();
+    // Seed CPU dari RNG pertandingan (deterministik per pertandingan).
+    this.cpu.setSeed(Math.floor(this.rng() * 0x7fffffff));
     this.screen = 'vs';
     this.vsT = 0;
     this.audio.ensure();
@@ -134,6 +190,10 @@ class Game {
   step() {
     this.frame++;
     this.timeMs += 1000 / 60;
+    // Mute (M) dan volume (−/+) berlaku di semua layar.
+    if (this.input.pressed.has('KeyM')) this.audio.toggleMute();
+    if (this.input.pressed.has('Minus')) this.audio.adjustVolume(-0.1);
+    if (this.input.pressed.has('Equal')) this.audio.adjustVolume(0.1);
     // Banner expiry.
     if (this.banner && this.frame > this.banner.until) this.banner = null;
     // Hit-stop freezes the whole simulation (both fighters + particles).
@@ -237,7 +297,9 @@ class Game {
     const in1 = this.input.poll(1);
     let in2;
     if (this.mode === 'cpu') {
-      in2 = this.cpu.decide(this.p2, this.p1, performance.now());
+      // CPU decides on simulation frames (not wall-clock time) with a
+      // seeded RNG, so a match is reproducible from its seed.
+      in2 = this.cpu.decide(this.p2, this.p1, this.frame);
       in2.consume = () => {};
     } else {
       in2 = this.input.poll(2);
@@ -255,12 +317,25 @@ class Game {
     this.applySquash(this.p1);
     this.applySquash(this.p2);
     // Pose rig + ujung pedang (untuk render dan hitbox yang jujur).
+    // Simpan ujung frame sebelumnya dulu: hitbox adalah swept arc
+    // (gabungan segmen bilah dua frame), bukan kotak statis.
+    this.p1._prevTip = this.p1._tip;
+    this.p2._prevTip = this.p2._tip;
     this.p1._rig = poseForFighter(this.p1, this.frame);
     this.p2._rig = poseForFighter(this.p2, this.frame);
     this.p1._tip = swordTipWorld(this.p1, this.p1._rig.pose);
     this.p2._tip = swordTipWorld(this.p2, this.p2._rig.pose);
     // Bodies + arena.
     resolveBodies(this.p1, this.p2);
+    // Kombo putus kalau jendela habis tanpa hit baru.
+    for (const key of ['p1', 'p2']) {
+      if (this.comboTimer[key] > 0) {
+        this.comboTimer[key]--;
+        if (this.comboTimer[key] === 0) this.combo[key] = 0;
+      }
+    }
+    // Clash dulu: dua bilah aktif yang bertemu beradu sebelum kena badan.
+    this.checkClash();
     // Hits (each direction).
     this.checkHit(this.p1, this.p2);
     this.checkHit(this.p2, this.p1);
@@ -276,12 +351,17 @@ class Game {
     if (f.justLanded) {
       f.squash = 0.86;
       f.justLanded = false;
+      this.particles.dust(f.x, FIGHT.groundY, 4); // debu pendaratan
     } else if (!f.onGround && f.vy < -4) {
       f.squash = 1.08;
     } else if (!f.onGround) {
       f.squash = 1.03;
     } else {
       f.squash += (1 - f.squash) * 0.2;
+    }
+    // Debu langkah sesekali saat berjalan di lantai.
+    if (f.state === STATE.WALK && f.onGround && this.frame % 14 === 0) {
+      this.particles.dust(f.x - f.facing * 20, FIGHT.groundY, 1);
     }
   }
 
@@ -303,33 +383,111 @@ class Game {
     }
   }
 
+  // Clash: dua serangan aktif yang bilahnya bertemu di tengah.
+  // Pedang beradu — percikan logam, saling terdorong, kedua serangan
+  // berakhir tanpa kena badan.
+  checkClash() {
+    const hb1 = this.p1.hitbox();
+    const hb2 = this.p2.hitbox();
+    if (!hb1 || !hb2) return;
+    // Bilah yang bersilangan di ruang yang sama harus beradu meski
+    // kotaknya hanya bersentuhan di tepi: longgarkan 12 px saat cek.
+    // (Cek hit badan tetap memakai kotak asli, tanpa pelonggaran.)
+    const INFL = 12;
+    const a = { x: hb1.x - INFL, y: hb1.y - INFL, w: hb1.w + INFL * 2, h: hb1.h + INFL * 2 };
+    const b = { x: hb2.x - INFL, y: hb2.y - INFL, w: hb2.w + INFL * 2, h: hb2.h + INFL * 2 };
+    if (!boxesOverlap(a, b)) return;
+    const ix = (Math.max(a.x, b.x) + Math.min(a.x + a.w, b.x + b.w)) / 2;
+    const iy = (Math.max(a.y, b.y) + Math.min(a.y + a.h, b.y + b.h)) / 2;
+    this.particles.metalSparks(ix, iy, 16);
+    this.particles.flash(ix, iy, 40);
+    this.hitStop = 4;
+    this.shake = 6;
+    // Saling terdorong + kedua serangan masuk recovery (tidak kena badan).
+    this.p1.x -= this.p1.facing * 30;
+    this.p2.x -= this.p2.facing * 30;
+    this.p1.hasHit = true;
+    this.p2.hasHit = true;
+    this.matchStats.p1.clashes++;
+    this.matchStats.p2.clashes++;
+    for (const f of [this.p1, this.p2]) {
+      const data = f.moves[f.move];
+      f.moveFrame = data.startup + data.active; // sisa recovery saja
+    }
+    this.audio.clash();
+  }
+
   checkHit(att, def) {
     const res = resolveHit(att, def);
     if (!res) return;
     const data = res.move;
     const impactX = def.x - def.facing * 10;
     const impactY = def.y - def.height * 0.55;
+    const attKey = att === this.p1 ? 'p1' : 'p2';
+    const defKey = def === this.p1 ? 'p1' : 'p2';
+    if (res.parried) {
+      // Parry tepat waktu: pedang beradu, percikan logam + cincin kejut,
+      // penyerang terdorong + posture terkuras + terbuka untuk hukuman.
+      // Percikan duduk di titik adu bilah (bukan di dada): dua bilah
+      // bersilang membentuk X tepat di titik percikan.
+      const cp = bladeCrossPoint(att, def);
+      const px = cp ? cp.x : impactX;
+      const py = cp ? cp.y : impactY;
+      this.particles.metalSparks(px, py, 18);
+      this.particles.flash(px, py, 42);
+      this.hitStop = 6;
+      this.shake = 8;
+      att.x -= att.facing * 48;
+      att.posture = Math.max(0, att.posture - FIGHT.parryPostureDmg);
+      def.ki = Math.min(FIGHT.maxKi, def.ki + 6);
+      this.matchStats[defKey].parries++;
+      att.state = STATE.HIT;
+      att.stunFrames = 12;
+      att.stateFrames = 0;
+      att.move = null;
+      this.audio.parry();
+      return;
+    }
     if (res.blocked) {
-      // Block: grey splash + burst + click, short hit-stop.
+      // Block: grey splash + burst + click, short hit-stop. Ki naik
+      // sedikit untuk keduanya; kombo penyerang putus.
       this.particles.splash(impactX, impactY, '#5a5648', 16, 0.7);
       this.particles.burst(impactX, impactY, '#5a5648', 0.8);
       this.particles.flash(impactX, impactY, 30);
       this.hitStop = 2;
+      att.ki = Math.min(FIGHT.maxKi, att.ki + FIGHT.kiOnBlock);
+      def.ki = Math.min(FIGHT.maxKi, def.ki + FIGHT.kiOnBlock);
+      this.combo[attKey] = 0;
+      this.comboTimer[attKey] = 0;
       this.audio.block();
       return;
     }
     // Clean hit: ink burst in the attacker's colour, flash, speed lines.
-    // Efek 2-3x LEBIH BESAR dari v2 — starburst harus dominan di cover.
+    // Starburst KECIL (inti blot 0.8–1.1) supaya badan lawan tidak
+    // tertutup — inti besar menutupi pose kena yang justru harus terbaca.
+    // Ditambah garis tebas tinta tipis melintang di badan lawan (tanpa gore).
     const heavy = data.damage >= 12;
     const count = heavy ? 44 : 28;
     this.particles.splash(impactX, impactY, att.ink, count, heavy ? 1.5 : 1);
-    this.particles.burst(impactX, impactY, att.ink, heavy ? 1.8 : 1.2);
+    this.particles.burst(impactX, impactY, att.ink, heavy ? 1.1 : 0.8);
+    this.particles.slashLine(impactX, impactY, -25, att.ink, heavy ? 150 : 110);
     this.particles.speedLines(att.x, impactY, att.facing, att.ink, heavy ? 10 : 8);
-    // Tight flash at the impact point only (heavy 54, light 42) — it must
+    // Tight flash at the impact point only (heavy 36, light 30) — it must
     // never wash out the fighter who was hit.
-    this.particles.flash(impactX, impactY, heavy ? 54 : 42);
+    this.particles.flash(impactX, impactY, heavy ? 36 : 30);
     this.hitStop = data.hitstop;
     this.shake = heavy ? 12 : 7;
+    // Ki: penyerang +8, yang kena +5. Kombo penyerang naik, kombo
+    // lawan putus; kombo terpanjang tercatat di statistik.
+    att.ki = Math.min(FIGHT.maxKi, att.ki + FIGHT.kiOnHitDealt);
+    def.ki = Math.min(FIGHT.maxKi, def.ki + FIGHT.kiOnHitTaken);
+    this.combo[attKey]++;
+    this.comboTimer[attKey] = FIGHT.comboWindow;
+    this.combo[defKey] = 0;
+    this.comboTimer[defKey] = 0;
+    const st = this.matchStats[attKey];
+    st.damage += data.damage;
+    if (this.combo[attKey] > st.longestCombo) st.longestCombo = this.combo[attKey];
     // Punch-zoom: a real zoom-in toward the fighters on a clean hit.
     if (heavy) this.zoomTarget = 1.15;
     else this.zoomTarget = 1.08;
@@ -350,12 +508,13 @@ class Game {
     this.zoomTarget = 1.15;
     setTimeout(() => { this.zoomTarget = 1; }, 500);
     this.particles.splash(loser.x, loser.y - 60, loser.ink, 68, 2);
-    this.particles.burst(loser.x, loser.y - 60, loser.ink, 2.2);
-    this.particles.flash(loser.x, loser.y - 60, 72);
+    this.particles.burst(loser.x, loser.y - 60, loser.ink, 1.5);
+    this.particles.flash(loser.x, loser.y - 60, 48);
     this.audio.ko();
     this.banner = { text: 'K.O.!', sub: `${winner.name} memenangkan ronde ${this.round}`, color: '#c8361b', big: 120, until: this.frame + 90 };
     this.screen = 'roundEnd';
     this.roundEndT = 0;
+    this.lastRoundEnd = 'ko';
     if (winner.roundsWon >= FIGHT.roundsToWin) {
       this.matchWinner = winner;
     }
@@ -381,6 +540,7 @@ class Game {
     this.banner = { text: 'WAKTU HABIS', sub: `${winner.name} memenangkan ronde ${this.round}`, color: '#1c1a17', big: 84, until: this.frame + 80 };
     this.screen = 'roundEnd';
     this.roundEndT = 0;
+    this.lastRoundEnd = 'timeout';
     if (winner.roundsWon >= FIGHT.roundsToWin) {
       this.matchWinner = winner;
     }
@@ -408,11 +568,13 @@ class Game {
       octx.save();
       octx.translate(shX, shY);
       if (this.zoom !== 1) {
-        octx.translate(midX, 400);
+        const zCX = this.zoomCX != null ? this.zoomCX : midX;
+        const zCY = this.zoomCY != null ? this.zoomCY : 400;
+        octx.translate(zCX, zCY);
         octx.scale(this.zoom, this.zoom);
-        octx.translate(-midX, -400);
+        octx.translate(-zCX, -zCY);
       }
-      drawStage(octx, W, H, 0, 0, camX);
+      drawStage(octx, W, H, 0, 0, camX, this.arena, this.frame);
       // Fighters (P1 first so P2 draws on top when overlapping).
       drawFighter(octx, this.p1, this.frame);
       drawFighter(octx, this.p2, this.frame);
@@ -423,14 +585,19 @@ class Game {
       if (this.screen === 'vs') {
         drawVS(octx, Math.min(1, this.vsT / 1.2));
       }
-      if (this.banner) {
+      if (this.banner && !globalThis.__stripMode) {
         drawBanner(octx, this.banner.text, this.banner.sub, this.banner.color, this.banner.big);
+      }
+      // Cap kanji merah di layar K.O. (斬) / waktu habis (一本).
+      if (this.screen === 'roundEnd' && this.banner &&
+        (this.banner.text === 'K.O.!' || this.banner.text === 'WAKTU HABIS')) {
+        drawKOStamp(octx, this.banner.text === 'K.O.!' ? '斬' : '一本');
       }
       if (this.screen === 'matchEnd' && this.matchWinner) {
         const w = this.matchWinner;
-        drawMatchEnd(octx, w.name, w.color, this.p1.roundsWon, this.p2.roundsWon);
+        drawMatchEnd(octx, w.name, w.color, this.p1.roundsWon, this.p2.roundsWon, this.matchStats, this.lastRoundEnd === 'ko' ? '斬' : '一本');
       }
-      if (this.paused) drawPause(octx);
+      if (this.paused) drawPause(octx, this.audio.muted);
     }
     octx.restore();
     // Downscale the supersampled frame onto the display canvas.
@@ -447,9 +614,10 @@ class Game {
       this.screen = 'title';
       this.titleSel = 0;
     } else if (SHOT === 'cover') {
-      // Mid-fight: AKA's strong slash connects on SUMI — big ink burst,
-      // both health bars showing damage, round 2. P1 is in hitstun
-      // (recoil), P2 in the strong's active frame, splash frozen mid-burst.
+      // Tebasan melompat: kedua petarung melompat saling berhadapan,
+      // pedang bersilang di depan matahari — jejak bulan sabit melintasi
+      // matahari. Beda total dari cover v4 (tebasan di tanah). Burst
+      // HITAM (tinta SUMI) supaya terbaca di atas matahari vermilion.
       this.mode = '2p';
       this.screen = 'fight';
       this.round = 2;
@@ -458,35 +626,41 @@ class Game {
       this.p1.health = 58;
       this.p2.health = 74;
       this.timer = 41;
-      // AKA strong tip reaches ~191 px forward at chest height; SUMI's
-      // front edge is 54 px from his centre, so at 245 px apart the
-      // blade tip lands on SUMI's chest (540+54 = 594, 785-191 = 594).
-      this.p1.x = 540; this.p1.facing = 1;
-      this.p2.x = 785; this.p2.facing = -1;
-      this.p1.state = STATE.HIT;
-      this.p1.stunFrames = 24;
-      this.p1.stateFrames = 4;
-      this.p1.hitFlash = 4;
+      this.arena = 'senja';
+      // Lompat RENDAH (-70, bukan -120): kepala JAUH di bawah HUD
+      // (puncak ~175, HUD berakhir ~130), kaki dekat ke tanah (bagian
+      // bawah tidak kosong), titik silang bilah jatuh di bawah matahari
+      // (matahari tetap utuh). Pasangan digeser ke kiri (420/700,
+      // titik tengah 560) supaya burst tidak menutupi matahari di (640,185).
+      this.p1.x = 420; this.p1.facing = 1;
+      this.p2.x = 700; this.p2.facing = -1;
+      this.p1.y = FIGHT.groundY - 70;
+      this.p2.y = FIGHT.groundY - 70;
+      this.p1.state = STATE.ATTACK;
+      this.p1.move = 'air';
+      this.p1.moveFrame = 6; // SUMI air: startup 5, aktif 5-8
       this.p2.state = STATE.ATTACK;
-      this.p2.move = 'strong';
-      this.p2.moveFrame = 13;
-      this.p2.attackAnim = 0.6;
-      // Pose rig + ujung pedang, jadi burst duduk di titik benturan yang
-      // jujur (bukan koordinat yang ditebak).
+      this.p2.move = 'air';
+      this.p2.moveFrame = 7; // AKA air: startup 6, aktif 6-9
       this.p1._rig = poseForFighter(this.p1, this.frame);
       this.p2._rig = poseForFighter(this.p2, this.frame);
+      this.p1._tip = swordTipWorld(this.p1, this.p1._rig.pose);
       this.p2._tip = swordTipWorld(this.p2, this.p2._rig.pose);
-      const ix = this.p2._tip ? this.p2._tip.x : 594;
-      const iy = this.p2._tip ? this.p2._tip.y : 455;
-      // Punch-zoom for the cover shot: the camera pushes in on the hit.
-      this.zoom = 1.1;
-      this.zoomTarget = 1.1;
-      // A frozen ink burst at the impact point (2x v2, so it reads at 300 px).
-      this.particles.burst(ix, iy, this.p2.ink, 2.0);
-      this.particles.splash(ix, iy, this.p2.ink, 48, 1.6);
-      this.particles.splash(ix, iy, '#1c1a17', 20, 1.0);
-      this.particles.speedLines(ix + 70, iy, -1, this.p2.ink, 12);
-      this.particles.flash(ix, iy, 54);
+      // Titik silang dua bilah (di depan matahari) — burst di sana.
+      const cp = bladeCrossPoint(this.p1, this.p2);
+      const ix = cp ? cp.x : 640;
+      const iy = cp ? cp.y : 200;
+      // Tanpa zoom: kepala sudah jauh dari HUD di lompatan -190.
+      this.zoom = 1.0;
+      this.zoomTarget = 1.0;
+      // Burst KECIL (0.6) + garis tebas tinta di titik silang — duri
+      // burst tidak lagi mencapai matahari.
+      this.particles.burst(ix, iy, this.p1.ink, 0.6);
+      this.particles.splash(ix, iy, this.p1.ink, 24, 1.4);
+      this.particles.splash(ix, iy, '#c8361b', 12, 1.0);
+      this.particles.slashLine(ix, iy, -25, this.p1.ink, 150);
+      this.particles.speedLines(ix + 70, iy, -1, this.p1.ink, 10);
+      this.particles.flash(ix, iy, 36);
       // Freeze the particles (do not update them) so the burst stays.
       this.particles.list.forEach((p) => { p.life = 0.9; });
     } else if (SHOT === 'ko') {
@@ -513,33 +687,137 @@ class Game {
       // grey guard burst at the point of contact, readable at 300 px.
       // AKA's strong tip reaches ~191 px; SUMI's guard sits ~90 px in
       // front of his centre, so at 281 px apart the blade meets the guard
-      // (500+90 = 590, 781-191 = 590).
+      // (420+90 = 510, 701-191 = 510). The pair stands LEFT of centre so
+      // SUMI's raised sword tip never lines up with the sun at (640,185).
       this.mode = '2p';
       this.screen = 'fight';
       this.round = 1;
       this.p1.health = 88;
       this.p2.health = 92;
       this.timer = 52;
-      this.p1.x = 500; this.p1.facing = 1;
-      this.p2.x = 781; this.p2.facing = -1;
+      this.p1.x = 420; this.p1.facing = 1;
+      this.p2.x = 701; this.p2.facing = -1;
       this.p1.state = STATE.BLOCK;
       this.p1.blocking = true;
       this.p1.crouching = false;
       this.p2.state = STATE.ATTACK;
       this.p2.move = 'strong';
-      this.p2.moveFrame = 13;
+      this.p2.moveFrame = 15; // frame aktif terakhir: sapuan hampir penuh,
+      // ujung pedang AKA bertemu tameng SUMI (burst duduk di titik itu)
       this.p2.attackAnim = 0.6;
       // Pose rig + ujung pedang, jadi burst duduk di titik benturan yang
       // jujur (ujung pedang AKA di tameng SUMI).
       this.p1._rig = poseForFighter(this.p1, this.frame);
       this.p2._rig = poseForFighter(this.p2, this.frame);
       this.p2._tip = swordTipWorld(this.p2, this.p2._rig.pose);
-      const ix = this.p2._tip ? this.p2._tip.x : 590;
+      const ix = this.p2._tip ? this.p2._tip.x : 510;
       const iy = this.p2._tip ? this.p2._tip.y : 455;
       this.particles.burst(ix, iy, '#5a5648', 1.1);
       this.particles.splash(ix, iy, '#5a5648', 28, 1.1);
       this.particles.flash(ix, iy, 30);
       this.particles.list.forEach((p) => { p.life = 0.9; });
+    } else if (SHOT === 'parry') {
+      // Parry di hujan bambu: AKA menyerang jongkok (Sune-giri), SUMI
+      // menangkis jongkok tepat waktu — dua bilah bersilang membentuk X
+      // tepat di titik percikan logam tajam + cincin kejut. Arena bambu
+      // supaya variasi arena terlihat di set screenshot. TANPA burst
+      // bulatan emas (itu yang membuat percikan tampak acak).
+      this.mode = '2p';
+      this.screen = 'fight';
+      this.round = 1;
+      this.arena = 'bambu';
+      this.p1.roundsWon = 0;
+      this.p2.roundsWon = 0;
+      this.p1.health = 88;
+      this.p2.health = 92;
+      this.p1.posture = 100;
+      this.p2.posture = 75; // terkuras 25 oleh parry
+      this.p1.ki = 56;
+      this.p2.ki = 20;
+      this.timer = 52;
+      this.p1.x = 610; this.p1.facing = -1; // SUMI di kanan, menghadap kiri
+      this.p2.x = 470; this.p2.facing = 1; // AKA di kiri menyerang
+      this.p1.state = STATE.BLOCK;
+      this.p1.blocking = true;
+      this.p1.crouching = true;
+      this.p1.stateFrames = 2;
+      this.p2.state = STATE.HIT; // AKA terpental setelah parry
+      this.p2.stunFrames = 12;
+      this.p2.stateFrames = 3;
+      // AKA terlempar 80 px ke udara oleh tangkisan — bilah keduanya
+      // bersilang membentuk X (tanpa ini ada celah 56 px vertikal dan
+      // bilah hanya bertemu ujung-ke-tangan, bukan bersilang).
+      this.p2.y = FIGHT.groundY - 80;
+      this.p1._rig = poseForFighter(this.p1, this.frame);
+      this.p2._rig = poseForFighter(this.p2, this.frame);
+      this.p1._tip = swordTipWorld(this.p1, this.p1._rig.pose);
+      this.p2._tip = swordTipWorld(this.p2, this.p2._rig.pose);
+      // Titik adu: persilangan dua bilah (bukan tebakan) — percikan
+      // logam tajam + cincin kejut di sana, tepat di titik silang X.
+      const cp = bladeCrossPoint(this.p1, this.p2);
+      const ix = cp ? cp.x : 540;
+      const iy = cp ? cp.y : 470;
+      // PUNCH-ZOOM ke titik silang (1.6x, BERPUSAT di titik silang):
+      // X, percikan dan cincin jadi jauh lebih besar di layar dan
+      // terbaca di 300 px. Pusat-Y DI TENGAH antara titik silang dan
+      // lantai — kalau pusat di titik silang (y~330), lantai (600) jatuh
+      // di luar frame (layar 762) dan bayangan tidak terlihat sama sekali.
+      this.zoom = 1.6;
+      this.zoomTarget = 1.6;
+      this.zoomCX = ix;
+      this.zoomCY = (iy + FIGHT.groundY) / 2;
+      // Percikan 2.5x (120 garis, skala 2.5) + cincin 2.5x, flash putih
+      // besar, garis kecepatan + aksen tinta merah/hitam di titik silang.
+      this.particles.metalSparks(ix, iy, 120, 2.5);
+      this.particles.flash(ix, iy, 120);
+      this.particles.speedLines(ix - 60, iy, 1, '#c8361b', 12);
+      this.particles.speedLines(ix + 60, iy, -1, '#1c1a17', 10);
+      this.particles.slashLine(ix, iy, 30, '#c8361b', 130);
+      this.particles.slashLine(ix, iy, -20, '#1c1a17', 110);
+      this.particles.list.forEach((p) => {
+        if (p.kind === 'ring') p.life = 0.4;
+        else if (p.kind === 'spark') p.life = 0.8;
+        else p.life = 0.9;
+      });
+    } else if (SHOT === 'arena') {
+      // K.O. di dataran salju: SUMI rebah, AKA dalam pose menang, stempel
+      // 斬 besar di kanan atas, gerbang torii di kejauhan — arena ketiga
+      // terlihat di set screenshot (senja/bambu/salju). Health 0 vs 46,
+      // ronde 2.
+      this.mode = '2p';
+      this.screen = 'roundEnd';
+      this.round = 2;
+      this.arena = 'salju';
+      this.p1.roundsWon = 0;
+      this.p2.roundsWon = 1;
+      this.p1.health = 0;
+      this.p2.health = 46;
+      this.timer = 33;
+      this.p1.state = STATE.KO;
+      this.p1.x = 480;
+      this.p2.state = STATE.WIN;
+      // Winner far right so the centred "memenangkan ronde" subtitle is
+      // never hidden behind the winner's head (was x=780, overlapped).
+      this.p2.x = 1020;
+      this.particles.splash(480, 540, this.p1.ink, 60, 2.0);
+      this.particles.list.forEach((p) => { p.life = 0.85; });
+      this.banner = { text: 'K.O.!', sub: 'AKA memenangkan ronde 2', color: '#c8361b', big: 120, until: 1e9 };
+    } else if (SHOT === 'results') {
+      // Layar hasil: AKA memenangkan pertandingan 2-0 (ronde terakhir
+      // K.O. -> stempel 斬), tabel statistik lengkap (damage, tangkisan,
+      // kombo terpanjang). Ini screenshot ke-4 untuk submission.
+      this.mode = '2p';
+      this.screen = 'matchEnd';
+      this.p1.roundsWon = 0;
+      this.p2.roundsWon = 2;
+      this.matchWinner = this.p2;
+      this.lastRoundEnd = 'ko';
+      this.matchStats = {
+        p1: { damage: 41, parries: 1, longestCombo: 3 },
+        p2: { damage: 68, parries: 3, longestCombo: 5 },
+      };
+      this.p1.health = 0;
+      this.p2.health = 34;
     }
     this.render();
     window.__shotReady = true;
