@@ -175,11 +175,19 @@ export function drawMatchEnd(ctx, winnerName, winnerColor, p1Rounds, p2Rounds, s
   // menunduk — bukan duduk di kursi). Pecundang digambar 1.15x supaya
   // KETINGGIAN visualnya menyamai pemenang (seiza di skala sama terbaca
   // ~60% karena berlutut — skala digedein, bukan pose yang dikecilin).
+  // SEIZA DIRIENDER OPAK KE OFFSCREEN DULU, lalu ditempel SEKALI dengan
+  // alpha 0.55: alpha per bagian tubuh membuat bagian yang tumpang
+  // tindih tembus dua kali dan terbaca gelap/kusut.
   if (S && S.drawPose) {
     S.drawPose(ctx, winId, 'win', 215, 620, { scale: 0.95, seed: 'results-win' });
+    const off = document.createElement('canvas');
+    off.width = 560;
+    off.height = 420;
+    const octx = off.getContext('2d');
+    S.drawPose(octx, loseId, 'seiza', 280, 400, { scale: 1.15, seed: 'results-lose' });
     ctx.save();
     ctx.globalAlpha = 0.55;
-    S.drawPose(ctx, loseId, 'seiza', 1075, 620, { scale: 1.15, seed: 'results-lose' });
+    ctx.drawImage(off, 1075 - 280, 620 - 400);
     ctx.restore();
   }
   // Judul + stempel kanji yang MENIMPA pojok kanan judul.
@@ -245,14 +253,16 @@ export function drawMatchEnd(ctx, winnerName, winnerColor, p1Rounds, p2Rounds, s
     ctx.fillRect(cx - l1, y - barH / 2, l1, barH);
     ctx.fillStyle = '#c8361b';
     ctx.fillRect(cx, y - barH / 2, l2, barH);
-    // Angka di ujung luar tiap bar.
+    // Angka DI LUAR trek (di ujung luar skala penuh, bukan di ujung bar):
+    // angka di dalam trek kiri/kanan membuat trek abu terbaca membingungkan
+    // dan tidak simetris — trek kini bersih dan sama panjang kiri-kanan.
     ctx.font = 'bold 20px sans-serif';
     ctx.textAlign = 'right';
     ctx.fillStyle = '#1c1a17';
-    ctx.fillText(String(r[1]), cx - l1 - 10, y);
+    ctx.fillText(String(r[1]), cx - maxLen - 10, y);
     ctx.textAlign = 'left';
     ctx.fillStyle = '#c8361b';
-    ctx.fillText(String(r[2]), cx + l2 + 10, y);
+    ctx.fillText(String(r[2]), cx + maxLen + 10, y);
     ctx.textAlign = 'center';
   });
   // Nama petarung di bawah pose (mengisi sudut bawah).

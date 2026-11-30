@@ -26,16 +26,21 @@ const ARENA_CFG = {
     paper: '#f0e7d3', ground: '#3a352c', groundLine: '#241f18',
     mountainFar: 'rgba(90, 86, 76, 0.20)', mountainNear: 'rgba(70, 66, 58, 0.32)',
     sun: true, weather: 'petals',
+    grain: 'rgba(240,231,211,0.16)',
   },
   bambu: {
     paper: '#e7e4cd', ground: '#2e2b20', groundLine: '#1d1a12',
     mountainFar: 'rgba(70, 80, 60, 0.16)', mountainNear: 'rgba(58, 66, 50, 0.28)',
     sun: false, weather: 'rain',
+    grain: 'rgba(240,231,211,0.16)',
   },
   salju: {
-    paper: '#f4f1e6', ground: '#4a4a44', groundLine: '#2e2e2a',
+    paper: '#f4f1e6', ground: '#e3ddc8', groundLine: '#9aa1ab',
     mountainFar: 'rgba(110, 110, 105, 0.22)', mountainNear: 'rgba(88, 88, 82, 0.30)',
     sun: false, weather: 'snow',
+    // Butir salju: bayangan biru-abu tipis di lantai pucat (bukan titik
+    // krem yang hilang di salju).
+    grain: 'rgba(110, 120, 135, 0.30)',
   },
 };
 
@@ -96,11 +101,16 @@ export function drawStage(ctx, W, H, shakeX, shakeY, camX, arena = 'senja', fram
     ctx.stroke();
   }
   if (cfg.sun && !globalThis.__stripMode) {
-    // Vermilion sun, centred in the gap between the two health bars and
-    // well below the HUD (it used to sit under AKA's bar). It stays behind
-    // the action — far parallax, barely moves.
-    const sunX = 640 - camX * 0.04;
-    const sunY = 185;
+    // Vermilion sun. Posisi bisa di-override per shot (globalThis.__sunPos):
+    // shot cover memakai matahari yang digeser ke kanan-bawah supaya disk
+    // dan halo TIDAK menimpa ring timer, label RONDE, maupun kepala
+    // petarung setelah punch-zoom (cek uji bbox matahari di harness).
+    const sunPos = globalThis.__sunPos || null;
+    const sunX = (sunPos ? sunPos.x : 640) - camX * 0.04;
+    const sunY = sunPos ? sunPos.y : 185;
+    // Hook uji: posisi dunia matahari (disk r 44 + halo r 64) — harness
+    // mengubahnya ke koordinat layar dengan zoom kamera untuk uji bbox.
+    globalThis.__sunWorld = { x: sunX, y: sunY, rDisk: 44, rHalo: 64 };
     ctx.fillStyle = STAGE.sunSoft;
     ctx.beginPath();
     ctx.arc(sunX, sunY, 64, 0, Math.PI * 2);
@@ -116,6 +126,8 @@ export function drawStage(ctx, W, H, shakeX, shakeY, camX, arena = 'senja', fram
     ctx.beginPath();
     ctx.arc(sunX, sunY, 30, Math.PI * 1.15, Math.PI * 1.55);
     ctx.stroke();
+  } else {
+    globalThis.__sunWorld = null;
   }
   // Far mountains (slow parallax).
   drawRidge(ctx, FAR_RIDGE, -camX * 0.12, cfg.mountainFar, 640);
@@ -149,8 +161,9 @@ export function drawStage(ctx, W, H, shakeX, shakeY, camX, arena = 'senja', fram
   ctx.moveTo(-20, 602);
   ctx.lineTo(W + 20, 602);
   ctx.stroke();
-  // Sparse paper-grain dots on the ground band.
-  ctx.fillStyle = 'rgba(240,231,211,0.16)';
+  // Sparse paper-grain dots on the ground band (warna per arena: titik
+  // krem di tanah gelap, bayangan biru-abu di salju pucat).
+  ctx.fillStyle = cfg.grain || 'rgba(240,231,211,0.16)';
   for (let i = 0; i < 26; i++) {
     const x = ((i * 173) % 1280) + 10;
     const y = 640 + ((i * 97) % 60);

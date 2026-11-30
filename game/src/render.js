@@ -47,8 +47,12 @@ export function drawHUD(ctx, g) {
   //   bar posture (y 76..85, tinggi 9) + label KUDA
   //   bar ki (y 89..98, tinggi 9) + label KI
   //   cap hanko bulat (y ~114)
-  const barW = 480, barH = 26, y = 44;
-  const x1 = 40, x2 = W - 40 - barW;
+  // Label KUDA/KI duduk di UJUNG LUAR bar (kiri untuk P1, kanan untuk
+  // P2) — bukan di ujung dalam yang menabrak ring timer. Bar digeser ke
+  // dalam 92 px supaya ada ruang label di luarnya; ruang bebas di
+  // sekitar timer >= 38 px (syarat >= 24 px).
+  const barW = 440, barH = 26, y = 44;
+  const x1 = 132, x2 = W - 132 - barW;
   // Baris nama + kanji DI ATAS health bar: kanji 墨/赤 menempel di nama.
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
@@ -67,20 +71,20 @@ export function drawHUD(ctx, g) {
   // Health bars: P1 drains right-to-left from the left, P2 the mirror.
   drawHealthBar(ctx, x1, y, barW, barH, p1.health / FIGHT.maxHealth, '#1c1a17', false);
   drawHealthBar(ctx, x2, y, barW, barH, p2.health / FIGHT.maxHealth, '#c8361b', true);
-  // Bar posture (tinggi 9, kontras jelas) + label kecil KUDA di ujung dalam.
+  // Bar posture (tinggi 9) + label KUDA di ujung LUAR kiri/kanan.
   drawThinBar(ctx, x1, y + barH + 6, barW, 9, p1.posture / FIGHT.maxPosture, '#8a7a5a', false);
   drawThinBar(ctx, x2, y + barH + 6, barW, 9, p2.posture / FIGHT.maxPosture, '#8a7a5a', true);
-  drawBarLabel(ctx, x1 + barW + 8, y + barH + 15, 'KUDA', '#3a352c', 'left', 'diamond');
-  drawBarLabel(ctx, x2 - 8, y + barH + 15, 'KUDA', '#3a352c', 'right', 'diamond');
-  // Bar ki (tinggi 9) + label KI; saat penuh, label emas "KI ✦" (jurus siap).
+  const labelBoxes = [];
+  labelBoxes.push(drawBarLabel(ctx, 40, y + barH + 10, 'KUDA', '#3a352c', 'left', 'diamond'));
+  labelBoxes.push(drawBarLabel(ctx, W - 40, y + barH + 10, 'KUDA', '#3a352c', 'right', 'diamond'));
+  // Bar ki (tinggi 9) + label KI di ujung LUAR; saat penuh, label emas
+  // (jurus siap) — TANPA karakter ✦ tambahan (satu ikon kecil per bar).
   drawThinBar(ctx, x1, y + barH + 19, barW, 9, p1.ki / FIGHT.maxKi, '#c8963c', false);
   drawThinBar(ctx, x2, y + barH + 19, barW, 9, p2.ki / FIGHT.maxKi, '#c8963c', true);
-  drawBarLabel(ctx, x1 + barW + 8, y + barH + 28,
-    p1.ki >= FIGHT.specialKiCost ? 'KI ✦' : 'KI',
-    p1.ki >= FIGHT.specialKiCost ? '#8a6d1f' : '#3a352c', 'left', 'star');
-  drawBarLabel(ctx, x2 - 8, y + barH + 28,
-    p2.ki >= FIGHT.specialKiCost ? '✦ KI' : 'KI',
-    p2.ki >= FIGHT.specialKiCost ? '#8a6d1f' : '#3a352c', 'right', 'star');
+  labelBoxes.push(drawBarLabel(ctx, 40, y + barH + 24, 'KI',
+    p1.ki >= FIGHT.specialKiCost ? '#8a6d1f' : '#3a352c', 'left', 'star'));
+  labelBoxes.push(drawBarLabel(ctx, W - 40, y + barH + 24, 'KI',
+    p2.ki >= FIGHT.specialKiCost ? '#8a6d1f' : '#3a352c', 'right', 'star'));
   // Round pips berbentuk cap hanko BULAT (bukan kotak — kotak kosong
   // terbaca seperti checkbox).
   for (let i = 0; i < FIGHT.roundsToWin; i++) {
@@ -102,12 +106,24 @@ export function drawHUD(ctx, g) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(String(Math.max(0, Math.ceil(timer))), cx, cy + 1);
+  // Hook uji: kotak timer + kotak label (untuk uji jarak label-timer).
+  globalThis.__hudLayout = {
+    timer: { x0: cx - 30, y0: cy - 30, x1: cx + 30, y1: cy + 30 },
+    labels: labelBoxes,
+  };
   // Round label (disembunyikan dalam mode strip: frame strip tidak
-  // butuh label ronde).
+  // butuh label ronde). Kotaknya dicatat di __hudLayout untuk uji bbox
+  // matahari (matahari tidak boleh menimpa label ini).
   if (!globalThis.__stripMode) {
     ctx.font = 'bold 15px sans-serif';
     ctx.fillStyle = 'rgba(28,26,23,0.75)';
-    ctx.fillText(`RONDE ${round}`, cx, cy + 52);
+    const rText = `RONDE ${round}`;
+    const rW = ctx.measureText(rText).width;
+    ctx.fillText(rText, cx, cy + 52);
+    globalThis.__hudLayout.roundLabel = {
+      x0: Math.round(cx - rW / 2), y0: Math.round(cy + 52 - 8),
+      x1: Math.round(cx + rW / 2), y1: Math.round(cy + 52 + 8),
+    };
   }
   // No key map is drawn on the arena floor: the low-contrast text there
   // was unreadable. The key map lives on the title screen and in the
@@ -124,34 +140,43 @@ function drawThinBar(ctx, x, y, w, h, frac, color, mirror) {
   else ctx.fillRect(x, y, fw, h);
 }
 
-// Label di ujung dalam sebuah bar (KUDA / KI): 15 px tebal + ikon kecil
-// (wajik untuk KUDA, bintang 4-sisi untuk KI) + warna gelap — terbaca di
-// 300 px, tidak seperti label 11 px sebelumnya.
+// Label di ujung LUAR sebuah bar (KUDA / KI): font 12 px + SATU ikon
+// kecil (wajik untuk KUDA, bintang 4-sisi untuk KI). Font 20 px dalam
+// jarak baris ~13 px membuat KUDA dan KI saling menimpa — font 12 px
+// dengan kotak +-6 px memberi jarak bersih antar label (tiap label
+// sejajar dengan bar-nya: KUDA di tengah bar posture, KI di tengah bar
+// ki). Mengembalikan kotak label {x0,y0,x1,y1} untuk uji jarak ke timer
+// dan uji tumpang-tindih antar label (hook __hudLayout).
 function drawBarLabel(ctx, x, y, text, color, align, icon) {
   ctx.save();
   ctx.fillStyle = color;
-  ctx.font = 'bold 20px sans-serif';
+  ctx.font = 'bold 12px sans-serif';
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
   const dir = align === 'left' ? 1 : -1;
-  const ix = x + dir * 6;
-  const tx = x + dir * 20;
+  const ix = x + dir * 5;
+  const tx = x + dir * 14;
+  const textW = ctx.measureText(text).width;
   ctx.beginPath();
   if (icon === 'star') {
-    // Bintang 4-sisi (dua segitiga bersilang).
-    ctx.moveTo(ix, y - 8);
-    ctx.lineTo(ix + 3, y - 3); ctx.lineTo(ix + 8, y);
-    ctx.lineTo(ix + 3, y + 3); ctx.lineTo(ix, y + 8);
-    ctx.lineTo(ix - 3, y + 3); ctx.lineTo(ix - 8, y);
-    ctx.lineTo(ix - 3, y - 3);
+    // Bintang 4-sisi KECIL (dua segitiga bersilang).
+    ctx.moveTo(ix, y - 4);
+    ctx.lineTo(ix + 1.8, y - 1.8); ctx.lineTo(ix + 4, y);
+    ctx.lineTo(ix + 1.8, y + 1.8); ctx.lineTo(ix, y + 4);
+    ctx.lineTo(ix - 1.8, y + 1.8); ctx.lineTo(ix - 4, y);
+    ctx.lineTo(ix - 1.8, y - 1.8);
   } else {
-    // Wajik.
-    ctx.moveTo(ix, y - 7); ctx.lineTo(ix + 7, y); ctx.lineTo(ix, y + 7); ctx.lineTo(ix - 7, y);
+    // Wajik KECIL.
+    ctx.moveTo(ix, y - 4); ctx.lineTo(ix + 4, y); ctx.lineTo(ix, y + 4); ctx.lineTo(ix - 4, y);
   }
   ctx.closePath();
   ctx.fill();
   ctx.fillText(text, tx, y);
   ctx.restore();
+  // Kotak label: ikon + teks (y +-6 untuk font 12 px).
+  const x0 = align === 'left' ? ix - 4 : tx - textW;
+  const x1 = align === 'left' ? tx + textW : ix + 4;
+  return { text, x0: Math.round(x0), y0: Math.round(y - 6), x1: Math.round(x1), y1: Math.round(y + 6) };
 }
 
 // Cap hanko BULAT: lingkaran merah berisi 勝 bila ronde dimenangkan,

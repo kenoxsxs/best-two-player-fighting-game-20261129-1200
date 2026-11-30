@@ -72,7 +72,7 @@
       heavy:   norm({ ry: -118, to: -100, he: -95, aF: [-105, -85], aB: [-90, -80], lF: [65, 80], lB: [120, 110], sw: -145, gr: 'B', wn: { x: -0.5, y: 0 } }),
       special: norm({ ry: -125, to: -70, he: -75, aF: [20, 40],  aB: [60, 80],  lF: [50, 70],  lB: [125, 115], sw: 5,  gr: 'F', sh: 'half', sl: { cx: 40, cy: -150, r: 110, a0: -30, a1: 50, th: 22 }, wn: { x: -1.5, y: 0 } }),
       hit:     norm({ ry: -128, to: -118, he: -135, aF: [60, 130], aB: [150, 160], lF: [100, 110], lB: [130, 115], sw: -50, gr: 'F', dx: -18, wn: { x: -1.2, y: 0 } }),
-      ko:      norm({ ry: -22,  to: 178, he: 168, aF: [75, 100], aB: [155, 145], lF: [42, 28],  lB: [-28, -12], sw: 0,  dr: { x: 110, y: -6, ang: 18 }, sc: 0.95, dx: 0, ko: true, wn: { x: 0, y: 0 } }),
+      ko:      norm({ ry: -28,  to: 178, he: 168, aF: [25, 0],  aB: [165, 10], lF: [14, 4],   lB: [15, 8],   sw: 0,  dr: { x: 170, y: -6, ang: -6 }, sc: 0.95, dx: 0, ko: true, wn: { x: 0, y: 0 } }),
       win:     norm({ ry: -136, to: -88, he: -82, aF: [30, 50],  aB: [70, 85],  lF: [80, 88],  lB: [100, 92],  sw: 60, gr: 'F', sl: { cx: 70, cy: -120, r: 85, a0: -20, a1: 60, th: 10 }, wn: { x: -0.5, y: 0.1 } }),
       intro:   norm({ ry: -134, to: -85, he: -80, aF: [40, 60],  aB: [85, 95],  lF: [75, 85],  lB: [105, 95],  sw: 30, gr: 'F', wn: { x: -0.3, y: 0.1 } }),
       walkC1:  norm({ ry: -128, to: -80, he: -86, aF: [55, 75],  aB: [90, 100], lF: [42, 72],  lB: [132, 122], sw: 0,  sh: true, wn: { x: -0.8, y: 0.1 } }),
@@ -84,8 +84,8 @@
       heavyStrike: norm({ ry: -128, to: -70, he: -78, aF: [-5, 15], aB: [60, 80], lF: [60, 80], lB: [115, 105], sw: 25, gr: 'F', sl: { cx: 60, cy: -140, r: 115, a0: -50, a1: 40, th: 20 }, wn: { x: -1.0, y: 0 } }),
       specialStrike: norm({ ry: -128, to: -60, he: -70, aF: [10, 25], aB: [50, 70], lF: [45, 65], lB: [120, 110], sw: 30, gr: 'F', sl: { cx: 70, cy: -150, r: 120, a0: -40, a1: 50, th: 24 }, wn: { x: -1.2, y: 0 } }),
       recover: norm({ ry: -126, to: -80, he: -78, aF: [30, 60],  aB: [70, 90],  lF: [60, 80],  lB: [115, 105], sw: 45, gr: 'F', wn: { x: -0.5, y: 0 } }),
-      land:    norm({ ry: -76,  to: -70, he: -75, aF: [120, 140], aB: [60, 80],  lF: [10, 100], lB: [5, 95],    sw: 30, gr: 'F', wn: { x: -0.5, y: 0 } }),
-      seiza:   norm({ ry: -58,  to: -82, he: -58, aF: [65, 75],  aB: [75, 85],  lF: [62, 178], lB: [70, 182],  sw: 0,  sh: true, wn: { x: -0.2, y: 0.1 } })
+      land:    norm({ ry: -76,  to: -70, he: -75, aF: [120, 140], aB: [60, 80],  lF: [10, 100], lB: [5, 95],    sw: -25, gr: 'F', wn: { x: -0.5, y: 0 } }),
+      seiza:   norm({ ry: -50,  to: -82, he: -58, aF: [75, 95],  aB: [80, 100], lF: [25, 175], lB: [30, 180],  sw: 0,  dr: { x: -130, y: -4, ang: 186 }, wn: { x: -0.2, y: 0.1 } })
     },
     aka: {
       idle:    norm({ ry: -128, to: -90, he: -88, aF: [50, 70],  aB: [95, 105], lF: [80, 86],  lB: [100, 94],  sw: 55, gr: 'F', wn: { x: -0.3, y: 0.1 } }),
@@ -99,7 +99,7 @@
       heavy:   norm({ ry: -114, to: -102, he: -96, aF: [-108, -88], aB: [-92, -82], lF: [62, 78], lB: [122, 112], sw: -145, gr: 'B', wn: { x: -0.5, y: 0 } }),
       special: norm({ ry: -120, to: -78, he: -82, aF: [-110, -90], aB: [-90, -80], lF: [55, 75],  lB: [120, 110], sw: -95, gr: 'B', sl: { cx: 55, cy: -80, r: 100, a0: -90, a1: 10, th: 24 }, wn: { x: -1.2, y: 0 } }),
       hit:     norm({ ry: -120, to: -120, he: -138, aF: [65, 130], aB: [150, 160], lF: [98, 108], lB: [128, 112], sw: -50, gr: 'F', dx: -18, wn: { x: -1.2, y: 0 } }),
-      ko:      norm({ ry: -22,  to: 178, he: 172, aF: [75, 100], aB: [155, 145], lF: [42, 28],  lB: [-28, -12], sw: 0,  dr: { x: 110, y: -6, ang: 18 }, sc: 0.95, dx: 0, ko: true, wn: { x: 0, y: 0 } }),
+      ko:      norm({ ry: -28,  to: 178, he: 172, aF: [25, 0],  aB: [165, 10], lF: [14, 4],   lB: [15, 8],   sw: 0,  dr: { x: 170, y: -6, ang: -6 }, sc: 0.95, dx: 0, ko: true, wn: { x: 0, y: 0 } }),
       win:     norm({ ry: -128, to: -86, he: -80, aF: [25, 45],  aB: [65, 80],  lF: [78, 86],  lB: [102, 94],  sw: 55, gr: 'F', sl: { cx: 70, cy: -110, r: 85, a0: -15, a1: 55, th: 12 }, wn: { x: -0.5, y: 0.1 } }),
       intro:   norm({ ry: -126, to: -83, he: -78, aF: [38, 58],  aB: [82, 92],  lF: [72, 82],  lB: [108, 96],  sw: 28, gr: 'F', wn: { x: -0.3, y: 0.1 } }),
       walkC1:  norm({ ry: -128, to: -80, he: -85, aF: [55, 75],  aB: [90, 100], lF: [42, 72],  lB: [132, 122], sw: 50, gr: 'F', wn: { x: -0.8, y: 0.1 } }),
@@ -111,8 +111,8 @@
       heavyStrike: norm({ ry: -122, to: -68, he: -76, aF: [-5, 15], aB: [60, 80], lF: [58, 78], lB: [118, 108], sw: 25, gr: 'B', sl: { cx: 60, cy: -140, r: 115, a0: -50, a1: 40, th: 20 }, wn: { x: -1.0, y: 0 } }),
       specialStrike: norm({ ry: -122, to: -65, he: -75, aF: [40, 60], aB: [70, 85], lF: [50, 70], lB: [120, 110], sw: 75, gr: 'B', sl: { cx: 80, cy: -100, r: 130, a0: -80, a1: 20, th: 26 }, wn: { x: -1.2, y: 0 } }),
       recover: norm({ ry: -120, to: -78, he: -76, aF: [35, 60],  aB: [70, 90],  lF: [58, 78],  lB: [112, 102], sw: 40, gr: 'F', wn: { x: -0.5, y: 0 } }),
-      land:    norm({ ry: -74,  to: -68, he: -73, aF: [120, 140], aB: [60, 80],  lF: [10, 100], lB: [5, 95],    sw: 35, gr: 'F', wn: { x: -0.5, y: 0 } }),
-      seiza:   norm({ ry: -58,  to: -82, he: -58, aF: [65, 75],  aB: [75, 85],  lF: [62, 178], lB: [70, 182],  sw: 0,  sh: true, wn: { x: -0.2, y: 0.1 } })
+      land:    norm({ ry: -74,  to: -68, he: -73, aF: [120, 140], aB: [60, 80],  lF: [10, 100], lB: [5, 95],    sw: -25, gr: 'F', wn: { x: -0.5, y: 0 } }),
+      seiza:   norm({ ry: -50,  to: -82, he: -58, aF: [75, 95],  aB: [80, 100], lF: [25, 175], lB: [30, 180],  sw: 0,  dr: { x: -130, y: -4, ang: 186 }, wn: { x: -0.2, y: 0.1 } })
     }
   };
 
@@ -350,23 +350,26 @@
       ctx.quadraticCurveTo(bx - 12, by + 12, bx - 8, by + 20);
       ctx.stroke();
     }
-    // Maedate: bulan sabit TIPIS menjulang dari dahi.
+    // Maedate: bulan sabit TIPIS menjulang dari dahi — LEBAR dan jelas
+    // melengkung (bukan tanduk): radius 20, potongan dalam lebih dalam.
     var mx = h.x + 12, my = h.y - 38;
     ctx.fillStyle = pal.vermilion;
     ctx.beginPath();
-    ctx.arc(mx, my, 18, Math.PI * 0.1, Math.PI * 1.4);
-    ctx.arc(mx + 7, my - 3, 15, Math.PI * 1.35, Math.PI * 0.15, true);
+    ctx.arc(mx, my, 20, Math.PI * 0.1, Math.PI * 1.4);
+    ctx.arc(mx + 9, my - 3, 17, Math.PI * 1.35, Math.PI * 0.15, true);
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = pal.gold;
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.arc(mx, my, 18, Math.PI * 0.1, Math.PI * 1.4);
+    ctx.arc(mx, my, 20, Math.PI * 0.1, Math.PI * 1.4);
     ctx.stroke();
-    // Menpo: topeng wajah gelap + celah mata krem (K.O.: mata X).
+    // Menpo: topeng wajah gelap + celah mata krem BESAR (K.O.: mata X).
+    // Menpo 15x12 (bukan 13x11) + celah 12x4 supaya wajah terbaca di
+    // 300 px — sebelumnya wajah tenggelam di helm gelap.
     ctx.fillStyle = pal.ink;
     ctx.beginPath();
-    ctx.ellipse(h.x + 6, h.y + 10, 13, 11, 0.15, 0, Math.PI * 2);
+    ctx.ellipse(h.x + 6, h.y + 10, 15, 12, 0.15, 0, Math.PI * 2);
     ctx.fill();
     if (pose.koEyes) {
       ctx.strokeStyle = pal.paper;
@@ -377,8 +380,8 @@
       ctx.stroke();
     } else {
       ctx.fillStyle = pal.paper;
-      ctx.fillRect(h.x + 8, h.y + 1, 10, 3);
-      ctx.fillRect(h.x + 8, h.y + 7, 10, 3);
+      ctx.fillRect(h.x + 6, h.y + 0, 12, 4);
+      ctx.fillRect(h.x + 6, h.y + 6, 12, 4);
     }
     return h;
   }
@@ -417,6 +420,17 @@
     ctx.beginPath();
     ctx.ellipse(J.pelvis.x + 10, airH, shW, 9, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    // Haori mengembang di belakang (pose K.O. saja): kain tergeletak
+    // DATAR di tanah di belakang torso — pita rendah warna inkSoft yang
+    // mengintip di bawah badan, bukan panel segitiga yang berdiri
+    // seperti sayap.
+    if (opts.poseName === 'ko') {
+      ctx.fillStyle = pal.inkSoft;
+      ctx.beginPath();
+      ctx.ellipse(J.pelvis.x - 20, -5, 100, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // --- Kaki belakang ---
     var legB = J.legB, legF = J.legF;
@@ -522,6 +536,10 @@
       ch2.step(26);
       ch2.draw(ctx, 6, 2, pal.inkSoft);
       // Haori: 2 panel terbuka di depan torso, tepi compang-camping.
+      // DILEWATI untuk pose K.O. dan seiza: saat tubuh rebah/berlutut,
+      // panel ini berdiri seperti sayap (K.O.) atau papan di depan dada
+      // (seiza) — siluet rebah/berlutut harus bersih tanpa panel itu.
+      if (opts.poseName !== 'ko' && opts.poseName !== 'seiza') {
       var hTop = { x: J.chest.x - 4, y: J.chest.y + 6 };
       var hBot = { x: J.pelvis.x - 6, y: J.pelvis.y + 34 };
       ctx.fillStyle = pal.inkSoft;
@@ -542,6 +560,7 @@
       ctx.moveTo(hTop.x + 6, hTop.y + 4);
       ctx.lineTo(hBot.x + 10, hBot.y);
       ctx.stroke();
+      }
     } else {
       // Do (zirah dada): pelat VERMILION (lak) + lames + tali gelap.
       torsoShape(ctx, J.pelvis, J.chest, def.shoulderW, def.waistW, def.hipW, pal.vermilion, seed + 'torso');
@@ -620,15 +639,20 @@
     footShape(ctx, legF.ankle, pose.legF.s, def.foot, 10, pal.ink);
 
     // --- Jejak tebasan (bulan sabit) ---
-    // Sabit DITAMBATKAN ke tangan + sudut bilah (bukan titik tetap):
-    // busur berpusat di tangan dengan radius ~panjang bilah, membentang
-    // dari sudut bilah saat ini ke belakang (jejak sapuan) — jadi sabit
-    // selalu mengikuti lintasan bilah, tidak melayang terpisah.
+    // Sabit DITAMBATKAN ke ujung bilah: radius = PANJANG BILAH (bukan
+    // sl.r) dan busur berakhir di sudut UJUNG bilah — bukan di sudut
+    // bilah (swA). Bilah melengkung (curve 7% dari panjang), jadi
+    // ujungnya berada ~4° di depan swA; busur yang berakhir tepat di swA
+    // hanya menyentuh ekor tipisnya dan tetap terbaca melayang. Busur
+    // dilebihkan +6° melewati ujung supaya ujung pedang duduk DI DALAM
+    // busur (tebal ~4 px di titik itu), dan membentang 48° ke belakang
+    // mengikuti lintasan bilah dari posisi ujung sebelumnya.
     if (pose.slash) {
       var sl = pose.slash;
       var swA = pose.sword.ang;
-      R.crescentSlash(ctx, J.armF.hand.x, J.armF.hand.y, sl.r, swA - 48, swA + 5, sl.th * 0.6, mainColor, seed + 'slash');
-      R.crescentSlash(ctx, J.armF.hand.x, J.armF.hand.y, sl.r * 0.82, swA - 42, swA - 1, sl.th * 0.3, charId === 'sumi' ? pal.inkSoft : pal.vermilionLight, seed + 'slash2');
+      var tipAng = swA + Math.atan2(def.blade * 0.07, def.blade) * 180 / Math.PI;
+      R.crescentSlash(ctx, J.armF.hand.x, J.armF.hand.y, def.blade, tipAng - 48, tipAng + 6, sl.th * 0.6, mainColor, seed + 'slash');
+      R.crescentSlash(ctx, J.armF.hand.x, J.armF.hand.y, def.blade * 0.82, tipAng - 42, tipAng + 4, sl.th * 0.3, charId === 'sumi' ? pal.inkSoft : pal.vermilionLight, seed + 'slash2');
     }
 
     // --- Lengan depan + pedang ---
@@ -666,14 +690,32 @@
     }
 
     // --- Pedang terjatuh (K.O.) ---
+    // Katana utuh yang tergeletak di tanah: gagang — tsuba tipis —
+    // bilah. Tsuba digambar sebagai garis vertikal tipis (pelindung
+    // dilihat dari sisi), BUKAN elips besar: elips + bilah terbaca
+    // seperti tanda "+" kecil yang melayang di dekat badan.
     if (pose.swordDropped) {
       var dr = pose.swordDropped;
       ctx.save();
       ctx.translate(dr.x, dr.y);
       ctx.rotate(R.rad(dr.ang));
-      R.brushStroke(ctx, [{ x: 0, y: 0 }, { x: 55, y: 3 }, { x: 105, y: 10 }], 7, 2, pal.steel, seed + 'drop');
+      // Gagang (tsuka) ke arah badan (sumbu -x): 26 px, gelap.
+      R.taperedLimb(ctx, -2, 0, -28, -2, 8, 6, pal.ink, seed + 'dropTsuka');
+      // Tsuba: garis vertikal tipis di (0,0) — pelindung dari sisi.
       ctx.fillStyle = pal.ink;
-      ctx.beginPath(); ctx.ellipse(0, 0, 6, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(-2, -7, 4, 14);
+      ctx.strokeStyle = pal.gold;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(-2, -7, 4, 14);
+      // Bilah tipis (5 -> 1.5 px) sepanjang 105 px, melengkung ringan.
+      R.brushStroke(ctx, [{ x: 2, y: 0 }, { x: 55, y: 3 }, { x: 105, y: 10 }], 5, 1.5, pal.steel, seed + 'drop');
+      // Hamon: garis krem tipis di sisi bilah.
+      ctx.strokeStyle = pal.paper;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(4, 1.5);
+      ctx.quadraticCurveTo(55, 4.5, 103, 10.5);
+      ctx.stroke();
       ctx.restore();
     }
 
