@@ -65,7 +65,7 @@
       walkF:   norm({ ry: -134, to: -84, he: -86, aF: [60, 80],  aB: [85, 95],  lF: [55, 75],  lB: [115, 110], sw: 0,  sh: true, wn: { x: -0.8, y: 0.1 } }),
       walkB:   norm({ ry: -134, to: -96, he: -92, aF: [50, 75],  aB: [90, 100], lF: [100, 95], lB: [70, 80],  sw: 0,  sh: true, wn: { x: 0.6, y: 0.1 } }),
       jumpAnt: norm({ ry: -95,  to: -68, he: -72, aF: [130, 140], aB: [125, 135], lF: [35, 125], lB: [120, 140], sw: 0,  sh: true, wn: { x: -0.5, y: 0 } }),
-      jumpPeak:norm({ ry: -142, to: -88, he: -86, aF: [-40, -20], aB: [-70, -50], lF: [48, 138], lB: [98, 150], sw: -35, sh: false, wn: { x: -1.2, y: 0.3 } }),
+      jumpPeak:norm({ ry: -142, to: -88, he: -86, aF: [-40, -20], aB: [-30, -10], lF: [48, 138], lB: [98, 150], sw: -35, sh: false, wn: { x: -1.2, y: 0.3 } }),
       crouch:  norm({ ry: -72,  to: -88, he: -85, aF: [60, 80],  aB: [100, 115], lF: [8, 98],   lB: [2, 92],   sw: 55, sh: false, wn: { x: -0.4, y: 0.1 } }),
       block:   norm({ ry: -132, to: -85, he: -88, aF: [10, -20], aB: [30, 0],   lF: [70, 85],  lB: [110, 100], sw: -50, gr: 'B', wn: { x: -0.3, y: 0.1 } }),
       light:   norm({ ry: -130, to: -75, he: -80, aF: [-5, 10],  aB: [80, 100], lF: [60, 80],  lB: [115, 105], sw: 15, gr: 'F', sl: { cx: 40, cy: -150, r: 110, a0: -45, a1: 45, th: 16 }, wn: { x: -1.0, y: 0 } }),
@@ -73,14 +73,14 @@
       special: norm({ ry: -125, to: -70, he: -75, aF: [20, 40],  aB: [60, 80],  lF: [50, 70],  lB: [125, 115], sw: 5,  gr: 'F', sh: 'half', sl: { cx: 40, cy: -150, r: 110, a0: -30, a1: 50, th: 22 }, wn: { x: -1.5, y: 0 } }),
       hit:     norm({ ry: -128, to: -118, he: -135, aF: [60, 130], aB: [150, 160], lF: [100, 110], lB: [130, 115], sw: -50, gr: 'F', dx: -18, wn: { x: -1.2, y: 0 } }),
       ko:      norm({ ry: -28,  to: 178, he: 168, aF: [25, 0],  aB: [165, 10], lF: [14, 4],   lB: [15, 8],   sw: 0,  dr: { x: 170, y: -6, ang: -6 }, sc: 0.95, dx: 0, ko: true, wn: { x: 0, y: 0 } }),
-      win:     norm({ ry: -136, to: -88, he: -82, aF: [30, 50],  aB: [70, 85],  lF: [80, 88],  lB: [100, 92],  sw: 60, gr: 'F', sl: { cx: 70, cy: -120, r: 85, a0: -20, a1: 60, th: 10 }, wn: { x: -0.5, y: 0.1 } }),
+      win:     norm({ ry: -136, to: -88, he: -82, aF: [30, 50],  aB: [70, 85],  lF: [80, 88],  lB: [100, 92],  sw: 60, gr: 'F', sl: { cx: 70, cy: -120, r: 85, a0: -20, a1: 60, th: 10, span: 20 }, wn: { x: -0.5, y: 0.1 } }),
       intro:   norm({ ry: -134, to: -85, he: -80, aF: [40, 60],  aB: [85, 95],  lF: [75, 85],  lB: [105, 95],  sw: 30, gr: 'F', wn: { x: -0.3, y: 0.1 } }),
       walkC1:  norm({ ry: -128, to: -80, he: -86, aF: [55, 75],  aB: [90, 100], lF: [42, 72],  lB: [132, 122], sw: 0,  sh: true, wn: { x: -0.8, y: 0.1 } }),
       walkC2:  norm({ ry: -146, to: -88, he: -87, aF: [45, 65],  aB: [95, 105], lF: [80, 92],  lB: [100, 88],  sw: 0,  sh: true, wn: { x: -0.8, y: 0.1 } }),
       walkC3:  norm({ ry: -128, to: -80, he: -86, aF: [90, 100], aB: [55, 75],  lF: [132, 122], lB: [42, 72],   sw: 0,  sh: true, wn: { x: -0.8, y: 0.1 } }),
       walkC4:  norm({ ry: -146, to: -88, he: -87, aF: [95, 105], aB: [45, 65],  lF: [100, 88],  lB: [80, 92],   sw: 0,  sh: true, wn: { x: -0.8, y: 0.1 } }),
       lowSlash:norm({ ry: -75,  to: -80, he: -80, aF: [20, 35],  aB: [70, 90],  lF: [8, 98],   lB: [2, 92],   sw: 5,  gr: 'F', sl: { cx: 60, cy: -60, r: 110, a0: -20, a1: 40, th: 16 }, wn: { x: -0.8, y: 0 } }),
-      airSlash:norm({ ry: -145, to: -80, he: -82, aF: [30, 50],  aB: [-60, -40], lF: [45, 130], lB: [95, 145],  sw: 55, gr: 'F', sl: { cx: 40, cy: -140, r: 120, a0: -40, a1: 60, th: 14 }, wn: { x: -1.0, y: 0.2 } }),
+      airSlash:norm({ ry: -145, to: -80, he: -82, aF: [30, 50],  aB: [-30, -10], lF: [45, 130], lB: [95, 145],  sw: 55, gr: 'F', sl: { cx: 40, cy: -140, r: 120, a0: -40, a1: 60, th: 14 }, wn: { x: -1.0, y: 0.2 } }),
       heavyStrike: norm({ ry: -128, to: -70, he: -78, aF: [-5, 15], aB: [60, 80], lF: [60, 80], lB: [115, 105], sw: 25, gr: 'F', sl: { cx: 60, cy: -140, r: 115, a0: -50, a1: 40, th: 20 }, wn: { x: -1.0, y: 0 } }),
       specialStrike: norm({ ry: -128, to: -60, he: -70, aF: [10, 25], aB: [50, 70], lF: [45, 65], lB: [120, 110], sw: 30, gr: 'F', sl: { cx: 70, cy: -150, r: 120, a0: -40, a1: 50, th: 24 }, wn: { x: -1.2, y: 0 } }),
       recover: norm({ ry: -126, to: -80, he: -78, aF: [30, 60],  aB: [70, 90],  lF: [60, 80],  lB: [115, 105], sw: 45, gr: 'F', wn: { x: -0.5, y: 0 } }),
@@ -92,7 +92,7 @@
       walkF:   norm({ ry: -126, to: -82, he: -85, aF: [55, 75],  aB: [90, 100], lF: [58, 78],  lB: [112, 108], sw: 50, gr: 'F', wn: { x: -0.8, y: 0.1 } }),
       walkB:   norm({ ry: -126, to: -94, he: -90, aF: [50, 70],  aB: [90, 100], lF: [98, 92],  lB: [72, 82],  sw: 55, gr: 'F', wn: { x: 0.6, y: 0.1 } }),
       jumpAnt: norm({ ry: -90,  to: -66, he: -70, aF: [125, 135], aB: [120, 130], lF: [38, 122], lB: [118, 138], sw: 40, gr: 'F', wn: { x: -0.5, y: 0 } }),
-      jumpPeak:norm({ ry: -138, to: -86, he: -84, aF: [-45, -25], aB: [-75, -55], lF: [50, 138], lB: [100, 150], sw: -35, gr: 'F', wn: { x: -1.2, y: 0.3 } }),
+      jumpPeak:norm({ ry: -138, to: -86, he: -84, aF: [-45, -25], aB: [-30, -10], lF: [50, 138], lB: [100, 150], sw: -35, gr: 'F', wn: { x: -1.2, y: 0.3 } }),
       crouch:  norm({ ry: -70,  to: -86, he: -83, aF: [55, 75],  aB: [95, 110], lF: [8, 98],   lB: [2, 92],   sw: 50, gr: 'F', wn: { x: -0.4, y: 0.1 } }),
       block:   norm({ ry: -124, to: -83, he: -86, aF: [15, -15], aB: [35, 5],   lF: [68, 82],  lB: [112, 102], sw: -50, gr: 'B', wn: { x: -0.3, y: 0.1 } }),
       light:   norm({ ry: -124, to: -72, he: -78, aF: [0, 15],   aB: [20, 35],  lF: [58, 78],  lB: [118, 108], sw: 12, gr: 'B', sl: { cx: 45, cy: -140, r: 105, a0: -40, a1: 40, th: 18 }, wn: { x: -1.0, y: 0 } }),
@@ -100,14 +100,14 @@
       special: norm({ ry: -120, to: -78, he: -82, aF: [-110, -90], aB: [-90, -80], lF: [55, 75],  lB: [120, 110], sw: -95, gr: 'B', sl: { cx: 55, cy: -80, r: 100, a0: -90, a1: 10, th: 24 }, wn: { x: -1.2, y: 0 } }),
       hit:     norm({ ry: -120, to: -120, he: -138, aF: [65, 130], aB: [150, 160], lF: [98, 108], lB: [128, 112], sw: -50, gr: 'F', dx: -18, wn: { x: -1.2, y: 0 } }),
       ko:      norm({ ry: -28,  to: 178, he: 172, aF: [25, 0],  aB: [165, 10], lF: [14, 4],   lB: [15, 8],   sw: 0,  dr: { x: 170, y: -6, ang: -6 }, sc: 0.95, dx: 0, ko: true, wn: { x: 0, y: 0 } }),
-      win:     norm({ ry: -128, to: -86, he: -80, aF: [25, 45],  aB: [65, 80],  lF: [78, 86],  lB: [102, 94],  sw: 55, gr: 'F', sl: { cx: 70, cy: -110, r: 85, a0: -15, a1: 55, th: 12 }, wn: { x: -0.5, y: 0.1 } }),
+      win:     norm({ ry: -128, to: -86, he: -80, aF: [25, 45],  aB: [65, 80],  lF: [78, 86],  lB: [102, 94],  sw: 55, gr: 'F', sl: { cx: 70, cy: -110, r: 85, a0: -15, a1: 55, th: 12, span: 20 }, wn: { x: -0.5, y: 0.1 } }),
       intro:   norm({ ry: -126, to: -83, he: -78, aF: [38, 58],  aB: [82, 92],  lF: [72, 82],  lB: [108, 96],  sw: 28, gr: 'F', wn: { x: -0.3, y: 0.1 } }),
       walkC1:  norm({ ry: -128, to: -80, he: -85, aF: [55, 75],  aB: [90, 100], lF: [42, 72],  lB: [132, 122], sw: 50, gr: 'F', wn: { x: -0.8, y: 0.1 } }),
       walkC2:  norm({ ry: -146, to: -88, he: -85, aF: [45, 65],  aB: [95, 105], lF: [80, 92],  lB: [100, 88],  sw: 50, gr: 'F', wn: { x: -0.8, y: 0.1 } }),
       walkC3:  norm({ ry: -128, to: -80, he: -85, aF: [90, 100], aB: [55, 75],  lF: [132, 122], lB: [42, 72],   sw: 50, gr: 'F', wn: { x: -0.8, y: 0.1 } }),
       walkC4:  norm({ ry: -146, to: -88, he: -85, aF: [95, 105], aB: [45, 65],  lF: [100, 88],  lB: [80, 92],   sw: 50, gr: 'F', wn: { x: -0.8, y: 0.1 } }),
       lowSlash:norm({ ry: -72,  to: -78, he: -80, aF: [20, 35],  aB: [70, 90],  lF: [8, 98],   lB: [2, 92],   sw: 5,  gr: 'F', sl: { cx: 60, cy: -60, r: 110, a0: -20, a1: 40, th: 16 }, wn: { x: -0.8, y: 0 } }),
-      airSlash:norm({ ry: -140, to: -78, he: -80, aF: [30, 50],  aB: [-60, -40], lF: [45, 130], lB: [95, 145],  sw: 55, gr: 'F', sl: { cx: 40, cy: -140, r: 120, a0: -40, a1: 60, th: 14 }, wn: { x: -1.0, y: 0.2 } }),
+      airSlash:norm({ ry: -140, to: -78, he: -80, aF: [30, 50],  aB: [-30, -10], lF: [45, 130], lB: [95, 145],  sw: 55, gr: 'F', sl: { cx: 40, cy: -140, r: 120, a0: -40, a1: 60, th: 14 }, wn: { x: -1.0, y: 0.2 } }),
       heavyStrike: norm({ ry: -122, to: -68, he: -76, aF: [-5, 15], aB: [60, 80], lF: [58, 78], lB: [118, 108], sw: 25, gr: 'B', sl: { cx: 60, cy: -140, r: 115, a0: -50, a1: 40, th: 20 }, wn: { x: -1.0, y: 0 } }),
       specialStrike: norm({ ry: -122, to: -65, he: -75, aF: [40, 60], aB: [70, 85], lF: [50, 70], lB: [120, 110], sw: 75, gr: 'B', sl: { cx: 80, cy: -100, r: 130, a0: -80, a1: 20, th: 26 }, wn: { x: -1.2, y: 0 } }),
       recover: norm({ ry: -120, to: -78, he: -76, aF: [35, 60],  aB: [70, 90],  lF: [58, 78],  lB: [112, 102], sw: 40, gr: 'F', wn: { x: -0.5, y: 0 } }),
@@ -645,14 +645,21 @@
     // ujungnya berada ~4° di depan swA; busur yang berakhir tepat di swA
     // hanya menyentuh ekor tipisnya dan tetap terbaca melayang. Busur
     // dilebihkan +6° melewati ujung supaya ujung pedang duduk DI DALAM
-    // busur (tebal ~4 px di titik itu), dan membentang 48° ke belakang
+    // busur (tebal ~4 px di titik itu), dan membentang ke belakang
     // mengikuti lintasan bilah dari posisi ujung sebelumnya.
+    // SPAN (seberapa jauh busur membentang ke belakang dari ujung):
+    // default 48° (jejak sapuan panjang untuk tebasan aktif — strip
+    // frame SMEAR). Pose 'win' memakai span 20°: busur PENDEK yang
+    // menempel di ujung bilah; span 48° di pose menang menggantung
+    // 125 px di kiri bilah dan terbaca seperti busur melayang yang
+    // terpisah dari pedang (cacat K.O. polish-3).
     if (pose.slash) {
       var sl = pose.slash;
       var swA = pose.sword.ang;
       var tipAng = swA + Math.atan2(def.blade * 0.07, def.blade) * 180 / Math.PI;
-      R.crescentSlash(ctx, J.armF.hand.x, J.armF.hand.y, def.blade, tipAng - 48, tipAng + 6, sl.th * 0.6, mainColor, seed + 'slash');
-      R.crescentSlash(ctx, J.armF.hand.x, J.armF.hand.y, def.blade * 0.82, tipAng - 42, tipAng + 4, sl.th * 0.3, charId === 'sumi' ? pal.inkSoft : pal.vermilionLight, seed + 'slash2');
+      var span = sl.span || 48;
+      R.crescentSlash(ctx, J.armF.hand.x, J.armF.hand.y, def.blade, tipAng - span, tipAng + 6, sl.th * 0.6, mainColor, seed + 'slash');
+      R.crescentSlash(ctx, J.armF.hand.x, J.armF.hand.y, def.blade * 0.82, tipAng - span * 0.85, tipAng + 4, sl.th * 0.3, charId === 'sumi' ? pal.inkSoft : pal.vermilionLight, seed + 'slash2');
     }
 
     // --- Lengan depan + pedang ---
