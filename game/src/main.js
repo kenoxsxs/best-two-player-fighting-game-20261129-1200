@@ -645,10 +645,10 @@ class Game {
       this.p2.y = FIGHT.groundY - 50;
       this.p1.state = STATE.ATTACK;
       this.p1.move = 'air';
-      this.p1.moveFrame = 6; // SUMI air: startup 5, aktif 5-8
+      this.p1.moveFrame = 6; // SUMI air: startup 5, aktif 5-8 — tengah jendela aktif: bilah horizontal, sabit melintasi matahari (komposisi cover). Lengan belakang aman karena jumpPeak.aB kini [-30,-10] (bukan [-70,-50] yang menggantung di helm AKA)
       this.p2.state = STATE.ATTACK;
       this.p2.move = 'air';
-      this.p2.moveFrame = 7; // AKA air: startup 6, aktif 6-9
+      this.p2.moveFrame = 7; // AKA air: startup 6, aktif 6-9 — tengah jendela aktif
       this.p1._rig = poseForFighter(this.p1, this.frame);
       this.p2._rig = poseForFighter(this.p2, this.frame);
       this.p1._tip = swordTipWorld(this.p1, this.p1._rig.pose);
@@ -678,6 +678,12 @@ class Game {
       this.particles.slashLine(ix, iy, -25, this.p1.ink, 150);
       this.particles.speedLines(ix + 70, iy, -1, this.p1.ink, 10);
       this.particles.flash(ix, iy, 36);
+      // Glow putih-emas SEDANG di belakang bilah (digambar sebelum
+      // petarung, jadi bilah tetap di lapisan depan): benturan terbaca
+      // di 300 px tanpa mencuci petarung.
+      this.particles.glow(ix, iy, 95);
+      // Hook uji smear: titik benturan yang jujur (persilangan bilah).
+      window.__shotImpact = { x: ix, y: iy };
       // Freeze the particles (do not update them) so the burst stays.
       this.particles.list.forEach((p) => { p.life = 0.9; });
     } else if (SHOT === 'ko') {
@@ -698,6 +704,8 @@ class Game {
       this.p2.x = 1020;
       this.particles.splash(480, 540, this.p1.ink, 60, 2.0);
       this.particles.list.forEach((p) => { p.life = 0.85; });
+      // Hook uji smear: titik K.O. (badan yang rebah).
+      window.__shotImpact = { x: 480, y: 540 };
       this.banner = { text: 'K.O.!', sub: 'AKA memenangkan ronde 2', color: '#c8361b', big: 120, until: 1e9 };
     } else if (SHOT === 'block') {
       // Block moment: SUMI's sword guard stops AKA's strong slash — a
@@ -732,6 +740,8 @@ class Game {
       this.particles.burst(ix, iy, '#5a5648', 1.1);
       this.particles.splash(ix, iy, '#5a5648', 28, 1.1);
       this.particles.flash(ix, iy, 30);
+      // Hook uji smear: ujung pedang AKA di tameng SUMI.
+      window.__shotImpact = { x: ix, y: iy };
       this.particles.list.forEach((p) => { p.life = 0.9; });
     } else if (SHOT === 'parry') {
       // Parry di hujan bambu: AKA menyerang jongkok (Sune-giri), SUMI
@@ -783,20 +793,25 @@ class Game {
       this.zoomTarget = 1.6;
       this.zoomCX = ix;
       this.zoomCY = (iy + FIGHT.groundY) / 2;
-      // Vignette gelap DULU (menggelapkan latar krem di sekitar titik
-      // silang), lalu percikan TIPIS bertepi tinta + cincin TIPIS — burst
-      // menonjol, bukan tenggelam. 48 percikan skala 1.6 (bukan 120 skala
-      // 2.5): batang tebal menutupi X bilah dan terbaca seperti pukulan.
+      // Vignette TERANG putih-krem (bukan awan abu gelap): latar di
+      // sekitar titik silang sedikit lebih terang supaya percikan +
+      // badan AKA terbaca, tanpa noda. Lalu percikan TIPIS bertepi
+      // tinta + cincin TIPIS — burst menonjol, bukan tenggelam.
+      // 48 percikan skala 1.8 (bukan 1.6): garis sedikit lebih besar
+      // dengan inti terang, tepi gelap tetap 2.2 px supaya tidak jadi
+      // batang tebal yang menutupi X bilah.
       // Bilah kini digambar DI DEPAN burst (urutan render: partikel dulu,
       // petarung setelahnya), jadi pedang SUMI di tangannya terbaca.
       // Flash KECIL (60, bukan 120): flash besar mencuci petarung jadi buram/putih.
       this.particles.vignette(ix, iy, 170);
-      this.particles.metalSparks(ix, iy, 48, 1.6);
+      this.particles.metalSparks(ix, iy, 48, 1.8);
       this.particles.flash(ix, iy, 60);
       this.particles.speedLines(ix - 60, iy, 1, '#c8361b', 12);
       this.particles.speedLines(ix + 60, iy, -1, '#1c1a17', 10);
       this.particles.slashLine(ix, iy, 30, '#c8361b', 130);
       this.particles.slashLine(ix, iy, -20, '#1c1a17', 110);
+      // Hook uji smear: titik adu bilah (persilangan X).
+      window.__shotImpact = { x: ix, y: iy };
       this.particles.list.forEach((p) => {
         if (p.kind === 'ring') p.life = 0.4;
         else if (p.kind === 'spark') p.life = 0.8;
@@ -824,6 +839,8 @@ class Game {
       this.p2.x = 1020;
       this.particles.splash(480, 540, this.p1.ink, 60, 2.0);
       this.particles.list.forEach((p) => { p.life = 0.85; });
+      // Hook uji smear: titik K.O. (badan yang rebah).
+      window.__shotImpact = { x: 480, y: 540 };
       this.banner = { text: 'K.O.!', sub: 'AKA memenangkan ronde 2', color: '#c8361b', big: 120, until: 1e9 };
     } else if (SHOT === 'results') {
       // Layar hasil: AKA memenangkan pertandingan 2-0 (ronde terakhir

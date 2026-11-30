@@ -19,21 +19,26 @@ export class Particles {
   }
 
   // Burst of ink droplets + streaks at (x, y), in the attacker's colour.
-  // count scales with the move's weight.
+  // count scales with the move's weight. Setiap tetesan menyimpan
+  // asalnya (ox, oy) — hook uji smear: semua efek harus berpangkal di
+  // titik benturan (ujung bilah / titik silang), bukan di tebakan.
+  // Tetesan berbentuk TETESAN BERTUTUR (teardrop berekor), BUKAN bulatan
+  // sempurna: bulatan sempurna terbaca seperti bola, sedangkan tinta
+  // cipratan memanjang dengan ekor di belakang arah terbangnya.
   splash(x, y, color, count, power = 1) {
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
       const speed = (1.2 + Math.random() * 3.4) * power;
+      const vx = Math.cos(angle) * speed, vy = Math.sin(angle) * speed - 1.2;
       this.list.push({
         kind: Math.random() < 0.35 ? 'streak' : 'drop',
-        x, y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 1.2,
+        x, y, ox: x, oy: y,
+        vx, vy,
         r: 1.5 + Math.random() * 4.5,
         life: 1,
         decay: 0.02 + Math.random() * 0.03,
         color,
-        rot: Math.random() * Math.PI,
+        rot: Math.atan2(vy, vx) + Math.PI, // ekor di belakang arah terbang
         spin: (Math.random() - 0.5) * 0.3,
       });
     }
@@ -43,26 +48,45 @@ export class Particles {
   // drops. Designed to read at 300 px — the impact must be the focal
   // point of a screenshot, not a faint glow. Used for staged cover/KO
   // shots and for heavy hits in real play.
+  // CIPRATAN TAK BERATURAN: noda tengah BUKAN satu bulatan sempurna
+  // (bulatan sempurna terbaca seperti bola) melainkan gumpalan 5 elips
+  // tumpang-tindih yang offset-nya disimpan saat dibuat (bukan dihitung
+  // di draw — itu akan berkedip tiap frame); tetesan luar berbentuk
+  // teardrop berekor yang menunjuk kembali ke titik benturan, ukuran
+  // bervariasi.
   burst(x, y, color, scale = 1) {
-    // Central ink blot.
+    // Central ink blot: irregular cluster (offsets fixed at creation).
+    const blobs = [];
+    for (let i = 0; i < 5; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const d = (i === 0 ? 0 : 6 + Math.random() * 12) * scale;
+      blobs.push({
+        dx: Math.cos(a) * d, dy: Math.sin(a) * d,
+        rx: (10 + Math.random() * 12) * scale,
+        ry: (7 + Math.random() * 8) * scale,
+        rot: Math.random() * Math.PI,
+      });
+    }
     this.list.push({
-      kind: 'blot', x, y, vx: 0, vy: 0,
+      kind: 'blot', x, y, ox: x, oy: y, vx: 0, vy: 0,
       r: 26 * scale,
       life: 1, decay: 0.015, color, rot: 0, spin: 0,
+      blobs,
     });
     // Radiating spikes (tapered ink strokes).
     const spikes = 10;
     for (let i = 0; i < spikes; i++) {
       const angle = (i / spikes) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
       this.list.push({
-        kind: 'spike', x, y, vx: 0, vy: 0,
+        kind: 'spike', x, y, ox: x, oy: y, vx: 0, vy: 0,
         r: (55 + Math.random() * 55) * scale,
         life: 1, decay: 0.015, color,
         rot: angle, spin: 0,
         w: (5 + Math.random() * 5) * scale,
       });
     }
-    // A few big droplets flung outward.
+    // A few big droplets flung outward — teardrops with tails pointing
+    // back at the impact point, varied sizes.
     for (let i = 0; i < 10; i++) {
       const angle = Math.random() * Math.PI * 2;
       const dist = (40 + Math.random() * 70) * scale;
@@ -70,8 +94,11 @@ export class Particles {
         kind: 'drop',
         x: x + Math.cos(angle) * dist,
         y: y + Math.sin(angle) * dist,
+        ox: x, oy: y,
         vx: 0, vy: 0, r: 5 + Math.random() * 9,
-        life: 1, decay: 0.015, color, rot: 0, spin: 0,
+        life: 1, decay: 0.015, color,
+        rot: angle + Math.PI, // ekor menunjuk kembali ke titik benturan
+        spin: 0,
       });
     }
   }
@@ -82,6 +109,7 @@ export class Particles {
       this.lines.push({
         x: x - dir * (10 + Math.random() * 50),
         y: y - 24 + Math.random() * 48,
+        ox: x, oy: y, // asal: titik gerak yang ditinggalkan bilah/tubuh
         len: 26 + Math.random() * 42,
         dir,
         life: 1,
@@ -93,14 +121,22 @@ export class Particles {
 
   // A white bloom at the impact point (2–3 frames).
   flash(x, y, radius) {
-    this.flashes.push({ x, y, radius, life: 1, decay: 0.34 });
+    this.flashes.push({ x, y, ox: x, oy: y, radius, life: 1, decay: 0.34 });
+  }
+
+  // Glow putih-emas SEDANG di belakang bilah (digambar bersama partikel,
+  // SEBELUM petarung — bilah tetap di lapisan depan). Dipakai di cover
+  // supaya benturan terbaca di 300 px tanpa mencuci petarung: gradien
+  // putih-emas yang memudar, bukan flash putih pekat.
+  glow(x, y, radius) {
+    this.flashes.push({ x, y, ox: x, oy: y, radius, life: 1, decay: 0.015, gold: true });
   }
 
   // Garis tebas tinta tipis melintang di titik kena — tanpa gore: sebuah
   // goresan kuas diagonal yang menandai tebasan di badan lawan, bukan luka.
   slashLine(x, y, angleDeg, color, len = 130) {
     this.list.push({
-      kind: 'slashline', x, y, vx: 0, vy: 0,
+      kind: 'slashline', x, y, ox: x, oy: y, vx: 0, vy: 0,
       r: len, life: 1, decay: 0.018, color,
       rot: (angleDeg * Math.PI) / 180, spin: 0, w: 5,
     });
@@ -120,7 +156,7 @@ export class Particles {
       const angle = Math.random() * Math.PI * 2;
       const speed = (3 + Math.random() * 7) * scale;
       this.list.push({
-        kind: 'spark', x, y,
+        kind: 'spark', x, y, ox: x, oy: y,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed - 2,
         r: (2 + Math.random() * 3) * scale,
@@ -131,19 +167,20 @@ export class Particles {
     }
     // Cincin kejut: lingkaran yang mengembang dan memudar.
     this.list.push({
-      kind: 'ring', x, y, vx: 0, vy: 0,
+      kind: 'ring', x, y, ox: x, oy: y, vx: 0, vy: 0,
       r: 8 * scale, life: 1, decay: 0.09, color: '#c8361b', rot: 0, spin: 0,
       grow: 50 * scale,
     });
   }
 
-  // Vignette gelap di sekitar titik silang: lingkaran radial yang
-  // menggelapkan latar krem di sekeliling burst (bukan di tengahnya),
-  // supaya burst putih/emas kontras — bukan tenggelam di kertas krem.
+  // Vignette di sekitar titik silang. DULU gelap (alpha 0.20): awan abu
+  // BESAR yang terbaca seperti noda dan meredupkan badan petarung.
+  // SEKARANG halo terang putih-krem yang RINGAN: latar di sekitar burst
+  // sedikit lebih terang supaya percikan + bilah menonjol, tanpa noda.
   vignette(x, y, radius = 170) {
     this.list.push({
-      kind: 'vignette', x, y, vx: 0, vy: 0,
-      r: radius, life: 1, decay: 0.015, color: '#1c1a17', rot: 0, spin: 0,
+      kind: 'vignette', x, y, ox: x, oy: y, vx: 0, vy: 0,
+      r: radius, life: 1, decay: 0.015, color: '#fff6dc', rot: 0, spin: 0,
     });
   }
 
@@ -154,6 +191,7 @@ export class Particles {
       this.list.push({
         kind: 'dust',
         x: x + (Math.random() - 0.5) * 26, y: y - 3,
+        ox: x, oy: y,
         vx: (Math.random() - 0.5) * 0.7,
         vy: -0.4 - Math.random() * 0.5,
         r: 5 + Math.random() * 5,
@@ -203,21 +241,36 @@ export class Particles {
       ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
       ctx.fillStyle = p.color;
       if (p.kind === 'drop') {
+        // Tetesan tinta BERTUTUR (teardrop): badan elips memanjang +
+        // ekor meruncing di belakang arah terbang (p.rot = arah ekor).
+        // BUKAN bulatan sempurna — bulatan terbaca seperti bola.
+        const rr = Math.max(0.4, p.r * p.life);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
         ctx.beginPath();
-        ctx.arc(p.x, p.y, Math.max(0.4, p.r * p.life), 0, Math.PI * 2);
+        ctx.ellipse(0, 0, rr * 1.5, rr * 0.75, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-rr * 0.8, -rr * 0.55);
+        ctx.lineTo(-rr * 3.0, 0);
+        ctx.lineTo(-rr * 0.8, rr * 0.55);
+        ctx.closePath();
         ctx.fill();
       } else if (p.kind === 'blot') {
-        // Big central blot with satellite blobs for an organic ink edge.
+        // Gumpalan tinta TAK BERATURAN: 5 elips tumpang-tindih dengan
+        // offset/ukuran/rotasi yang disimpan saat dibuat (p.blobs) —
+        // bukan satu bulatan sempurna yang terbaca seperti bola.
         const r = Math.max(0.4, p.r * p.life);
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(p.x + r * 0.7, p.y - r * 0.35, r * 0.45, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(p.x - r * 0.6, p.y + r * 0.45, r * 0.35, 0, Math.PI * 2);
-        ctx.fill();
+        const blobs = p.blobs || [{ dx: 0, dy: 0, rx: r, ry: r * 0.8, rot: 0 }];
+        for (const b of blobs) {
+          ctx.save();
+          ctx.translate(p.x + b.dx * p.life, p.y + b.dy * p.life);
+          ctx.rotate(b.rot);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, Math.max(0.4, b.rx * p.life), Math.max(0.4, b.ry * p.life), 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
       } else if (p.kind === 'spike') {
         // Tapered triangle radiating from the impact point.
         const len = Math.max(1, p.r * p.life);
@@ -231,10 +284,11 @@ export class Particles {
         ctx.closePath();
         ctx.fill();
       } else if (p.kind === 'spark') {
-        // Percikan logam: garis TIPIS dan tajam — inti terang 1.3 px
-        // bertepi tinta gelap 2.2 px, panjang 4x r. Tepi gelap membuat
-        // percikan terbaca di atas kertas krem (inti putih saja tenggelam),
-        // tapi garisnya harus tetap halus: batang 4.5 px menutupi bilah.
+        // Percikan logam: garis TIPIS dan tajam — inti terang 1.7 px
+        // bertepi tinta gelap 2.2 px, panjang 4x r. Inti terang
+        // diperbesar sedikit (1.3 -> 1.7) supaya percikan terbaca di
+        // 300 px; tepi gelap tetap 2.2 px supaya garis tidak jadi
+        // batang tebal yang menutupi X bilah.
         const len = Math.max(2, p.r * 4 * p.life);
         const dx = Math.cos(p.rot) * len, dy = Math.sin(p.rot) * len;
         ctx.lineCap = 'round';
@@ -245,21 +299,23 @@ export class Particles {
         ctx.lineTo(p.x - dx, p.y - dy);
         ctx.stroke();
         ctx.strokeStyle = p.color;
-        ctx.lineWidth = 1.3;
+        ctx.lineWidth = 1.7;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
         ctx.lineTo(p.x - dx, p.y - dy);
         ctx.stroke();
       } else if (p.kind === 'vignette') {
-        // Halo gelap di sekeliling titik silang: gelap di cincin tengah
-        // (r 0.45..0.75), transparan di tengah (burst tetap putih) dan di
-        // tepi — latar krem meredup, burst menonjol.
-        const a = Math.max(0, Math.min(1, p.life)) * 0.20;
+        // Halo TERANG putih-krem di sekeliling titik silang: terang di
+        // cincin tengah (r 0.45..0.75), transparan di tengah (burst
+        // tetap menonjol) dan di tepi — latar bambu sedikit lebih terang
+        // supaya percikan + badan AKA terbaca. DULU gelap (alpha 0.20):
+        // awan abu besar yang terbaca seperti noda dan meredupkan AKA.
+        const a = Math.max(0, Math.min(1, p.life)) * 0.30;
         const g = ctx.createRadialGradient(p.x, p.y, p.r * 0.2, p.x, p.y, p.r);
-        g.addColorStop(0, 'rgba(28,26,23,0)');
-        g.addColorStop(0.45, `rgba(28,26,23,${a * 0.5})`);
-        g.addColorStop(0.7, `rgba(28,26,23,${a})`);
-        g.addColorStop(1, 'rgba(28,26,23,0)');
+        g.addColorStop(0, 'rgba(255,246,220,0)');
+        g.addColorStop(0.45, `rgba(255,246,220,${a * 0.5})`);
+        g.addColorStop(0.7, `rgba(255,246,220,${a})`);
+        g.addColorStop(1, 'rgba(255,246,220,0)');
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
@@ -311,13 +367,20 @@ export class Particles {
     }
     // Flashes last (on top, additive-ish). The gradient falls off steeply
     // so the flash stays a tight bloom at the impact point and never
-    // washes out the fighter who was hit.
+    // washes out the fighter who was hit. Glow emas (f.gold): gradien
+    // putih-emas SEDANG di belakang bilah — bukan flash putih pekat.
     for (const f of this.flashes) {
       const a = Math.max(0, f.life);
       const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.radius);
-      grad.addColorStop(0, `rgba(255,255,246,${0.85 * a})`);
-      grad.addColorStop(0.5, `rgba(255,255,246,${0.3 * a})`);
-      grad.addColorStop(1, 'rgba(255,255,246,0)');
+      if (f.gold) {
+        grad.addColorStop(0, `rgba(255,244,214,${0.55 * a})`);
+        grad.addColorStop(0.5, `rgba(255,214,106,${0.18 * a})`);
+        grad.addColorStop(1, 'rgba(255,214,106,0)');
+      } else {
+        grad.addColorStop(0, `rgba(255,255,246,${0.85 * a})`);
+        grad.addColorStop(0.5, `rgba(255,255,246,${0.3 * a})`);
+        grad.addColorStop(1, 'rgba(255,255,246,0)');
+      }
       ctx.save();
       ctx.fillStyle = grad;
       ctx.beginPath();
